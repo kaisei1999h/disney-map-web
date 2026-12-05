@@ -85,6 +85,12 @@
   .legend .l-ok::before { border-color: #16a34a; }
   .legend .l-ng::before { border-color: #6b7280; }
   .legend .l-closed::before { border-color: #dc2626; }
+  .legend .l-me::before { border-color: #fff; background: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+  /* 現在地（目安）ピン：青い丸。操作の邪魔にならないようクリックは透過 */
+  .mepin-wrap { pointer-events: none !important; }
+  .mepin { width: 18px; height: 18px; border-radius: 50%; background: #2563eb; border: 3px solid #fff;
+    box-shadow: 0 0 0 2px rgba(37,99,235,.45), 0 1px 4px rgba(0,0,0,.6); }
+  .metip { pointer-events: none; font-size: 12px; font-weight: 700; color: #1d4ed8; padding: 1px 6px; }
   /* ポップアップ */
   .pp { min-width: 180px; font-size: 13px; line-height: 1.5; color: #1d1f23; }
   .pp .pp-name { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
@@ -115,9 +121,9 @@
   <div id="map" aria-label="パークのイラストマップ"></div>
   <div id="mapError">地図を読み込めませんでした（通信状況を確認してください）。下の一覧は利用できます。</div>
 </div>
-<p class="mapnote">※イラストマップ上のピン位置は目安です。現在地は地図上に表示されません</p>
+<p class="mapnote">※イラストマップ上のピン位置は目安です。青い「現在地（目安）」ピンも、実在の目印の座標から換算したおおよその位置で、実際の場所とずれることがあります</p>
 <div class="legend">
-  <span class="l-ok">モバイルオーダー○</span><span class="l-ng">モバイルオーダー×</span><span class="l-closed">休止中</span>
+  <span class="l-ok">モバイルオーダー○</span><span class="l-ng">モバイルオーダー×</span><span class="l-closed">休止中</span><span class="l-me">現在地（目安）</span>
 </div>
 
 <div class="controls">
@@ -130,6 +136,7 @@
     <select id="area" aria-label="エリア"></select>
   </div>
   <div class="row">
+    <button type="button" class="btn" id="meBtn">🔵 現在地を表示</button>
     <button type="button" class="btn" id="sortBtn" aria-pressed="false">📍 現在地から近い順</button>
   </div>
   <div id="geoMsg" aria-live="polite"></div>
@@ -140,7 +147,7 @@
 
 <footer>
   <p>※全店舗がアルコール提供店舗です（公式レストラン一覧をアルコール提供で絞り込み・2026-11-16時点）。モバイルオーダー対象店舗一覧と2026-12-05に照合。</p>
-  <p>ピンはエリアごとの目安位置に置いており、実際の店舗位置とは異なります。「近い順」の距離もエリア中心付近の目安座標からの直線距離です。営業時間・提供メニュー・受付状況は当日に公式アプリでご確認ください。</p>
+  <p>ピンはエリアごとの目安位置に置いており、実際の店舗位置とは異なります。「現在地（目安）」ピンは、城や火山など実在の目印の座標とイラストマップ上の位置の対応から換算したおおよその位置で、実際の現在地とはずれることがあります。「近い順」の距離もエリア中心付近の目安座標からの直線距離です。営業時間・提供メニュー・受付状況は当日に公式アプリでご確認ください。</p>
   <p>地図画像出典：東京ディズニーリゾート公式サイト（個人利用）</p>
 </footer>
 
@@ -383,8 +390,89 @@
   })();
   if (mapping.length && window.console) console.info("エリア名を読み替えました:\n" + mapping.join("\n"));
 
+  // ---------- 緯度経度 → イラスト画像座標（現在地ピン用） ----------
+  // 制御点：イラスト上で位置が特定できる実在の目印。lat/lng は OpenStreetMap の該当施設の座標、
+  // x/y はその目印がイラストに描かれている位置（％、y は画像上端からの割合）。
+  // 最小二乗のアフィン変換 x = a*u + b*v + c（u,v は制御点重心からの東西・南北メートル）を x, y 別々に求める。
+  var GEO_CTRL = {
+    land: [
+      { name: "シンデレラ城",                 area: "ファンタジーランド",   lat: 35.63208, lng: 139.88085, x: 44.0, y: 31.0 },
+      { name: "メインエントランス（WB入口前）", area: "ワールドバザール",     lat: 35.63504, lng: 139.87923, x: 45.0, y: 68.0 },
+      { name: "ビッグサンダー・マウンテン",   area: "ウエスタンランド",     lat: 35.63262, lng: 139.88380, x: 14.5, y: 25.5 },
+      { name: "スプラッシュ・マウンテン",     area: "クリッターカントリー", lat: 35.63051, lng: 139.88290, x: 33.5, y: 12.0 },
+      { name: "ベイマックスのハッピーライド", area: "トゥモローランド",     lat: 35.63170, lng: 139.87884, x: 64.2, y: 36.4 },
+      { name: "美女と野獣の城",               area: "ファンタジーランド",   lat: 35.63119, lng: 139.87822, x: 74.3, y: 31.4 },
+      { name: "ガジェットのゴーコースター",   area: "トゥーンタウン",       lat: 35.63056, lng: 139.87870, x: 70.5, y: 27.0 }
+    ],
+    sea: [
+      { name: "プロメテウス火山",             area: "ミステリアスアイランド",     lat: 35.62570, lng: 139.88455, x: 25.0, y: 49.0 },
+      { name: "リドアイル（ハーバー中央）",   area: "メディテレーニアンハーバー", lat: 35.62576, lng: 139.88671, x: 18.6, y: 67.0 },
+      { name: "ディズニーシー・プラザ",       area: "エントランス",               lat: 35.62700, lng: 139.88890, x: 22.6, y: 83.4 },
+      { name: "キング・トリトンのお城",       area: "マーメイドラグーン",         lat: 35.62699, lng: 139.88296, x: 46.1, y: 42.5 },
+      { name: "キャラバンカルーセル",         area: "アラビアンコースト",         lat: 35.62818, lng: 139.88332, x: 55.2, y: 51.9 },
+      { name: "インディ・ジョーンズ（神殿）", area: "ロストリバーデルタ",         lat: 35.62671, lng: 139.88061, x: 44.5, y: 29.0 },
+      { name: "アナとエルサのフローズンジャーニー", area: "ファンタジースプリングス", lat: 35.62991, lng: 139.87725, x: 91.0, y: 19.0 }
+    ]
+  };
+  function solve3(S, r) {
+    var A = S.map(function (row, i) { return row.concat([r[i]]); });
+    for (var i = 0; i < 3; i++) {
+      var piv = i;
+      for (var k = i + 1; k < 3; k++) if (Math.abs(A[k][i]) > Math.abs(A[piv][i])) piv = k;
+      var t = A[i]; A[i] = A[piv]; A[piv] = t;
+      if (Math.abs(A[i][i]) < 1e-12) return null; // 制御点が一直線上など
+      for (k = 0; k < 3; k++) {
+        if (k === i) continue;
+        var f = A[k][i] / A[i][i];
+        for (var j = i; j < 4; j++) A[k][j] -= f * A[i][j];
+      }
+    }
+    return [A[0][3] / A[0][0], A[1][3] / A[1][1], A[2][3] / A[2][2]];
+  }
+  var GEO = {};
+  (function buildGeoTransforms() {
+    Object.keys(GEO_CTRL).forEach(function (p) {
+      var img = MAP_IMAGES[p], pts = [];
+      GEO_CTRL[p].forEach(function (c) {
+        pts.push({ lat: c.lat, lng: c.lng, x: img.w * c.x / 100, y: img.h * (1 - c.y / 100) });
+      });
+      if (pts.length < 3) return;
+      var lat0 = 0, lng0 = 0;
+      pts.forEach(function (q) { lat0 += q.lat / pts.length; lng0 += q.lng / pts.length; });
+      var g = { lat0: lat0, lng0: lng0, kx: 111320 * Math.cos(lat0 * Math.PI / 180), ky: 110574 };
+      var S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], rx = [0, 0, 0], ry = [0, 0, 0];
+      pts.forEach(function (q) {
+        var f = [(q.lng - lng0) * g.kx, (q.lat - lat0) * g.ky, 1];
+        for (var i = 0; i < 3; i++) {
+          rx[i] += f[i] * q.x; ry[i] += f[i] * q.y;
+          for (var j = 0; j < 3; j++) S[i][j] += f[i] * f[j];
+        }
+      });
+      g.fx = solve3(S, rx); g.fy = solve3(S, ry);
+      if (!g.fx || !g.fy) return;
+      var se = 0;
+      pts.forEach(function (q) { var r = geoToImage(p, q.lat, q.lng, g); se += Math.pow(r[0] - q.y, 2) + Math.pow(r[1] - q.x, 2); });
+      g.rmsPx = Math.sqrt(se / pts.length);   // 制御点での当てはめ誤差（画像px）
+      g.n = pts.length;
+      GEO[p] = g;
+    });
+  })();
+  // 戻り値は CRS.Simple の [y, x]（y は画像下端基準）。変換できないパークは null
+  function geoToImage(p, lat, lng, g) {
+    g = g || GEO[p];
+    if (!g) return null;
+    var u = (lng - g.lng0) * g.kx, v = (lat - g.lat0) * g.ky;
+    return [g.fy[0] * u + g.fy[1] * v + g.fy[2], g.fx[0] * u + g.fx[1] * v + g.fx[2]];
+  }
+  // 画像範囲の外側 15% までは「パーク内」とみなす（端に寄せずにそのまま置く）。それより外は圏外
+  var PARK_MARGIN = 0.15;
+  function inParkImage(p, pos) {
+    var img = MAP_IMAGES[p], mx = img.w * PARK_MARGIN, my = img.h * PARK_MARGIN;
+    return !!pos && pos[1] >= -mx && pos[1] <= img.w + mx && pos[0] >= -my && pos[0] <= img.h + my;
+  }
+
   // ---------- 状態 ----------
-  var state = { park: "land", moOnly: true, excludeClosed: true, q: "", area: "", sortNear: false, me: null, selected: null };
+  var state = { park: "land", moOnly: true, excludeClosed: true, q: "", area: "", sortNear: false, me: null, meAcc: null, showMe: false, selected: null };
 
   function memosFor(s) {
     var m = [];
@@ -419,7 +507,7 @@
   }
 
   // ---------- 地図 ----------
-  var map = null, overlay = null, markers = {}, hasLeaflet = typeof window.L !== "undefined";
+  var map = null, overlay = null, markers = {}, meMarker = null, hasLeaflet = typeof window.L !== "undefined";
 
   function parkBounds(p) { return [[0, 0], [MAP_IMAGES[p].h, MAP_IMAGES[p].w]]; }
 
@@ -573,8 +661,25 @@
     sel.value = state.area;
   }
 
-  // ---------- 現在地（地図には表示せず、一覧の並び替えにのみ使用） ----------
+  // ---------- 現在地（一覧の並び替え／地図上の「現在地（目安）」ピン） ----------
   function geoMsg(t) { $("geoMsg").textContent = t; }
+  function getPosition(onOk) {
+    if (!("geolocation" in navigator)) { geoMsg("この端末・ブラウザでは現在地を取得できません。"); return; }
+    geoMsg("現在地を取得しています…");
+    try {
+      navigator.geolocation.getCurrentPosition(function (p) {
+        state.me = [p.coords.latitude, p.coords.longitude];
+        state.meAcc = Math.round(p.coords.accuracy || 0);
+        onOk();
+      }, function (err) {
+        if (err && err.code === 1) geoMsg("位置情報の利用が許可されていません。ブラウザの設定で許可すると現在地を使った機能が使えます。");
+        else if (err && err.code === 3) geoMsg("現在地の取得がタイムアウトしました。しばらくしてから再度お試しください。");
+        else geoMsg("現在地を取得できませんでした。");
+      }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+    } catch (e) {
+      geoMsg("現在地を取得できませんでした。");
+    }
+  }
   function setSort(on) {
     state.sortNear = on;
     $("sortBtn").setAttribute("aria-pressed", String(on));
@@ -582,21 +687,43 @@
   }
   function requestSort() {
     if (state.sortNear) { setSort(false); geoMsg(""); return; }
-    if (!("geolocation" in navigator)) { geoMsg("この端末・ブラウザでは現在地を取得できません。"); return; }
-    geoMsg("現在地を取得しています…");
-    try {
-      navigator.geolocation.getCurrentPosition(function (p) {
-        state.me = [p.coords.latitude, p.coords.longitude];
-        geoMsg("現在地（精度 約" + Math.round(p.coords.accuracy || 0) + "m）から近い順に並べました。距離は直線・目安です。もう一度押すと元の順に戻ります。");
-        setSort(true);
-      }, function (err) {
-        if (err && err.code === 1) geoMsg("位置情報の利用が許可されていません。ブラウザの設定で許可すると「近い順」が使えます。");
-        else if (err && err.code === 3) geoMsg("現在地の取得がタイムアウトしました。しばらくしてから再度お試しください。");
-        else geoMsg("現在地を取得できませんでした。");
-      }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
-    } catch (e) {
-      geoMsg("現在地を取得できませんでした。");
+    getPosition(function () {
+      geoMsg("現在地（精度 約" + state.meAcc + "m）から近い順に並べました。距離は直線・目安です。もう一度押すと元の順に戻ります。");
+      setSort(true);
+      if (state.showMe) placeMePin(false, true);
+    });
+  }
+  // 現在地ピンを置き直す。pan=true なら地図をその位置へ移動。quiet=true ならパーク内のときメッセージを変えない
+  function placeMePin(pan, quiet) {
+    if (meMarker && map) map.removeLayer(meMarker);
+    meMarker = null;
+    if (!state.showMe || !state.me) return;
+    if (!map) { geoMsg("地図を表示できないため、現在地ピンは置けません（一覧の「近い順」は使えます）。"); return; }
+    var pos = geoToImage(state.park, state.me[0], state.me[1]);
+    if (!inParkImage(state.park, pos)) {
+      var other = state.park === "land" ? "sea" : "land";
+      var hint = inParkImage(other, geoToImage(other, state.me[0], state.me[1]))
+        ? "（" + PARKS[other].name + "の範囲内のようです。上のタブで切り替えると表示できます）" : "";
+      geoMsg("パーク圏外のようです。現在地が" + PARKS[state.park].name + "のマップ範囲から大きく外れているため、ピンは表示していません。" + hint);
+      return;
     }
+    meMarker = L.marker(pos, {
+      icon: L.divIcon({ className: "mepin-wrap", html: '<div class="mepin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }),
+      interactive: false, keyboard: false, zIndexOffset: 2000, title: "現在地（目安）"
+    }).bindTooltip("現在地（目安）", { permanent: true, direction: "right", offset: [10, 0], className: "metip", interactive: false })
+      .addTo(map);
+    if (pan) {
+      $("mapWrap").scrollIntoView({ behavior: "smooth", block: "start" });
+      map.setView(pos, Math.max(map.getZoom(), 0.5));
+    }
+    if (!quiet || pan) geoMsg("現在地（目安）を表示しました（GPS精度 約" + state.meAcc + "m）。シンデレラ城などの目印の実座標とイラスト上の位置から換算したおおよその位置です。イラストはデフォルメされているため、実際とは数十m程度ずれることがあります。");
+  }
+  function requestShowMe() {
+    getPosition(function () {
+      state.showMe = true;
+      render();            // 一覧に距離を表示
+      placeMePin(true);
+    });
   }
 
   // ---------- イベント ----------
@@ -611,6 +738,7 @@
       fillAreas();
       showParkImage();
       render();
+      placeMePin(false);
     });
   });
   $("fMo").addEventListener("click", function () {
@@ -631,6 +759,7 @@
     } else { fitToPark(); }
   });
   $("sortBtn").addEventListener("click", requestSort);
+  $("meBtn").addEventListener("click", requestShowMe);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && map) map.closePopup(); });
   // 幅が変わったとき（回転など）は全体表示し直す。スマホのアドレスバー開閉（高さだけの変化）では倍率を保つ
   var rT = null, lastW = window.innerWidth;
