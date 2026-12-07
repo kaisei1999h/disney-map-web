@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>TDR お酒マップ（2026/12/13）</title>
+<style>/*__LEAFLET_CSS__*/</style>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d1f23; --sub: #5f6670; --line: #dde1e6;
+    --ok: #15803d; --ok-bg: #dcfce7; --ng: #6b7280; --ng-bg: #eceef1;
+    --warn: #b45309; --warn-bg: #fef3c7; --closed: #b91c1c; --closed-bg: #fee2e2;
+    --land: #c2410c; --sea: #0e7490; --me: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121417; --card: #1c1f24; --text: #e8eaed; --sub: #a0a7b1; --line: #2e333a;
+      --ok: #4ade80; --ok-bg: #12351f; --ng: #a1a1aa; --ng-bg: #2a2d33;
+      --warn: #fbbf24; --warn-bg: #3a2c0a; --closed: #f87171; --closed-bg: #3b1414;
+      --land: #fb923c; --sea: #22d3ee; --me: #60a5fa;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    font-size: 15px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+  button, input { font: inherit; color: inherit; }
+  header { position: sticky; top: 0; z-index: 1000; background: var(--card); border-bottom: 1px solid var(--line);
+    padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; }
+  h1 { font-size: 15px; margin: 0 0 6px; }
+  h1 small { font-weight: normal; color: var(--sub); font-size: 12px; margin-left: 4px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 9px 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"][data-park="land"] { background: var(--land); color: #fff; }
+  .seg button[aria-pressed="true"][data-park="sea"] { background: var(--sea); color: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 12px; }
+
+  #map { height: 60vh; min-height: 320px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); background: #e9ece6; }
+  .leaflet-container { font: inherit; }
+  .pin { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; background: #fff; border: 3px solid #15803d; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  .pin.ng { border-color: #6b7280; } .pin.closed { border-color: #b91c1c; opacity: .75; }
+  .pin.sel { transform: scale(1.3); border-width: 4px; }
+  .z-far .pin { transform: scale(.72); border-width: 4px; }
+  .z-far .pin.sel { transform: scale(1); }
+  .pinname { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); white-space: nowrap; display: none;
+    font-size: 11px; font-weight: 700; color: #1d1f23; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+  .z-near .pinname { display: block; }
+  .lbl { white-space: nowrap; transform: translate(-50%, -50%); position: absolute; pointer-events: none;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+  .lbl.area { font-size: 12px; font-weight: 800; color: #7c4a1e; letter-spacing: .04em; }
+  .z-far .lbl.area { font-size: 9px; letter-spacing: 0; }
+  .lbl.spot { font-size: 10px; color: #5b6470; display: none; }
+  .z-mid .lbl.spot { display: block; }
+  .z-near .lbl.area { opacity: .55; }
+  .mepin { width: 16px; height: 16px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 2px #2563eb, 0 1px 5px rgba(0,0,0,.5); }
+  .pp { min-width: 170px; font-size: 13px; line-height: 1.5; color: #1d1f23; }
+  .pp b { font-size: 14px; } .pp .s { color: #5f6670; font-size: 12px; }
+  .pp .ok { color: #15803d; font-weight: 700; } .pp .ng { color: #6b7280; font-weight: 700; } .pp .closed { color: #b91c1c; font-weight: 700; }
+
+  .controls { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  #meBtn[aria-pressed="true"] { background: var(--me); border-color: var(--me); color: #fff; }
+  #q { flex: 1 1 140px; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 12px; font-size: 16px; }
+  #msg { font-size: 12px; color: var(--sub); margin-top: 6px; min-height: 1em; }
+  #summary { font-size: 12px; color: var(--sub); margin-top: 6px; }
+
+  #list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; cursor: pointer; }
+  .card.sel { border-color: var(--me); box-shadow: 0 0 0 1px var(--me); }
+  .card.closed { opacity: .65; }
+  .card .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .card .name { font-weight: 700; }
+  .card .dist { font-size: 13px; color: var(--me); font-weight: 700; white-space: nowrap; }
+  .card .meta { font-size: 12px; color: var(--sub); }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .badge { font-size: 11px; border-radius: 6px; padding: 2px 6px; background: var(--ng-bg); color: var(--text); }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+  .badge.ng { color: var(--ng); }
+  .badge.closed { background: var(--closed-bg); color: var(--closed); font-weight: 700; }
+  .badge.only { background: var(--warn-bg); color: var(--warn); font-weight: 700; }
+  .empty { color: var(--sub); font-size: 13px; padding: 16px 0; text-align: center; }
+  footer { max-width: 760px; margin: 16px auto calc(env(safe-area-inset-bottom) + 24px); padding: 0 12px; font-size: 11px; color: var(--sub); }
+  footer p { margin: 4px 0; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TDR お酒が飲めるレストラン<small>来園日 2026/12/13（日）</small></h1>
+  <div class="seg" role="group" aria-label="パーク切替">
+    <button type="button" data-park="land" aria-pressed="true">ディズニーランド</button>
+    <button type="button" data-park="sea" aria-pressed="false">ディズニーシー</button>
+  </div>
+</header>
+
+<main>
+  <div id="map" aria-label="パークの地図"></div>
+  <div class="controls">
+    <button type="button" class="chip" id="meBtn" aria-pressed="false">📍 現在地</button>
+    <button type="button" class="chip" id="fMo" aria-pressed="true">モバイルオーダー○のみ</button>
+    <button type="button" class="chip" id="fOpen" aria-pressed="true">休止中を除く</button>
+    <input type="search" id="q" placeholder="店名・エリアで検索" aria-label="店名・エリアで検索" autocomplete="off">
+  </div>
+  <div id="msg" aria-live="polite"></div>
+  <div id="summary" aria-live="polite"></div>
+  <ul id="list"></ul>
+</main>
+
+<footer>
+  <p>「モバイルオーダー○」は対象店舗かどうかを示します。受付中かどうか・時間枠の空き・営業時間は当日に公式アプリで確認してください。</p>
+  <p>掲載は全店アルコール提供店舗（公式レストラン一覧 2026-11-16 時点、モバイルオーダー対象は 2026-12-05 に照合）。「位置は目安」の店舗は隣接施設からの推定位置です。</p>
+  <p>地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors（ODbL）。公式マップと同じ向きに回転しています。</p>
+</footer>
+
+<script>/*__LEAFLET_JS__*/</script>
+<script>
+/*__DATA__*/
+(function () {
+  "use strict";
+  var VISIT_DATE = "2026-12-13";
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  // 表記揺れ（中黒・長音・小書き・ヴ）を吸収して検索する
+  function norm(t) {
+    return (t || "").toLowerCase().replace(/[\s・･.．（）()ー－-]/g, "")
+      .replace(/ヴ[ァィェォ]?/g, function (m) { return { "ヴ": "ブ", "ヴァ": "バ", "ヴィ": "ビ", "ヴェ": "ベ", "ヴォ": "ボ" }[m]; })
+      .replace(/[ァィゥェォ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 1); });
+  }
+  // 緯度経度 → パーク平面座標 [x, y]（メートル。地図画像と同じ回転）
+  function project(p, lat, lng) {
+    var M = MAPS[p], b = M.up * Math.PI / 180;
+    var u = (lng - M.lng0) * 111320 * Math.cos(M.lat0 * Math.PI / 180), v = (lat - M.lat0) * 110574;
+    return [u * Math.cos(b) - v * Math.sin(b), u * Math.sin(b) + v * Math.cos(b)];
+  }
+  function fmtDist(m) { return m >= 1000 ? "約" + (m / 1000).toFixed(1) + "km" : "約" + Math.max(10, Math.round(m / 10) * 10) + "m"; }
+  function fmtDate(d) { var p = d.split("-"); return Number(p[1]) + "/" + Number(p[2]); }
+
+  SHOPS.forEach(function (s, i) {
+    s.id = i;
+    s.closedNow = !!(s.closed && s.closed.from <= VISIT_DATE && VISIT_DATE <= s.closed.to);
+    s.key = norm(s.name + s.area);
+  });
+
+  var state = { park: "land", moOnly: true, openOnly: true, q: "", selected: null, me: null, acc: 0, watch: null };
+
+  function memos(s) {
+    var m = [];
+    if (s.moOnly) m.push({ t: "モバイルオーダー専用", c: "only" });
+    if (s.alc) m.push({ t: "🍺 " + s.alc });
+    if (s.xmas) m.push({ t: "🎄 " + s.xmas });
+    if (s.note) m.push({ t: s.note });
+    if (s.closed) m.push({ t: "休止 " + fmtDate(s.closed.from) + "〜" + fmtDate(s.closed.to), c: s.closedNow ? "closed" : "" });
+    if (s.approx) m.push({ t: "位置は目安" });
+    return m;
+  }
+
+  function visibleShops() {
+    var q = norm(state.q);
+    var list = SHOPS.filter(function (s) {
+      return s.park === state.park && (!state.moOnly || s.mo) && (!state.openOnly || !s.closedNow) && (!q || s.key.indexOf(q) !== -1);
+    });
+    if (state.me) {
+      var me = project(state.park, state.me[0], state.me[1]);
+      list.forEach(function (s) { s.dist = Math.hypot(s.x - me[0], s.y - me[1]); });
+      list.sort(function (a, b) { return a.dist - b.dist; });
+    }
+    return list;
+  }
+
+  // ---------- 地図（座標は [y, x] メートル） ----------
+  var map = L.map("map", { crs: L.CRS.Simple, minZoom: -2, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, attributionControl: false, maxBoundsViscosity: 0.9 });
+  map.createPane("labels").style.zIndex = 450;      // 文字ラベルはピンの下に描く
+  var imgUrl = {}, overlay = null, labels = L.layerGroup().addTo(map), pins = L.layerGroup().addTo(map), markers = {}, meLayer = L.layerGroup().addTo(map);
+
+  function textIcon(cls, text) {
+    var d = el("div", "lbl " + cls, text);
+    return L.divIcon({ className: "", html: d.outerHTML, iconSize: [0, 0] });
+  }
+  function onZoom() {
+    var z = map.getZoom(), c = map.getContainer().classList;
+    c.toggle("z-far", z < 0);
+    c.toggle("z-mid", z >= 0.75);
+    c.toggle("z-near", z >= 1.5);
+  }
+  map.on("zoomend", onZoom);
+  map.on("popupclose", function () { select(null); });
+
+  function showPark() {
+    var M = MAPS[state.park];
+    if (!imgUrl[state.park]) imgUrl[state.park] = URL.createObjectURL(new Blob([M.svg], { type: "image/svg+xml" }));
+    if (overlay) map.removeLayer(overlay);
+    overlay = L.imageOverlay(imgUrl[state.park], M.bounds).addTo(map);
+    labels.clearLayers();
+    M.spots.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("spot", a.n), pane: "labels", interactive: false, keyboard: false }).addTo(labels); });
+    M.areas.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("area", a.n), pane: "labels", interactive: false, keyboard: false, zIndexOffset: 100 }).addTo(labels); });
+    map.setMaxBounds(L.latLngBounds(M.bounds).pad(0.1));
+    map.invalidateSize();
+    map.fitBounds(M.fit);
+    map.setMinZoom(map.getZoom() - 0.5);
+    onZoom();
+  }
+
+  function pinIcon(s) {
+    var cls = "pin " + (s.closedNow ? "closed" : s.mo ? "ok" : "ng") + (state.selected === s.id ? " sel" : "");
+    var wrap = el("div");
+    wrap.appendChild(el("div", cls, "🍺"));
+    wrap.appendChild(el("div", "pinname", s.name));
+    return L.divIcon({ className: "", html: wrap.innerHTML, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] });
+  }
+  function popup(s) {
+    var box = el("div", "pp");
+    box.appendChild(el("b", null, s.name));
+    box.appendChild(el("div", "s", s.area + (typeof s.dist === "number" && state.me ? "・現在地から" + fmtDist(s.dist) : "")));
+    box.appendChild(el("div", s.mo ? "ok" : "ng", "モバイルオーダー " + (s.mo ? "○" : "×")));
+    memos(s).forEach(function (m) { box.appendChild(el("div", m.c === "closed" ? "closed" : null, m.c === "closed" ? m.t + "（来園日は休止中）" : m.t)); });
+    return box;
+  }
+  function renderPins(list) {
+    pins.clearLayers();
+    markers = {};
+    list.forEach(function (s) {
+      var m = L.marker([s.y, s.x], { icon: pinIcon(s), title: s.name, riseOnHover: true }).addTo(pins);
+      m.bindPopup(function () { return popup(s); }, { maxWidth: 250, autoPanPadding: [16, 16] });
+      m.on("popupopen", function () { select(s.id); });
+      markers[s.id] = m;
+    });
+  }
+  function select(id) {
+    var prev = state.selected;
+    if (prev === id) return;
+    state.selected = id;
+    [prev, id].forEach(function (k) {
+      if (k == null || !markers[k]) return;
+      markers[k].setIcon(pinIcon(SHOPS[k]));
+      markers[k].setZIndexOffset(k === id ? 1000 : 0);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#list .card"), function (c) {
+      c.classList.toggle("sel", Number(c.dataset.id) === id);
+    });
+  }
+  function focusShop(id) {
+    var s = SHOPS[id];
+    $("map").scrollIntoView({ behavior: "smooth", block: "center" });
+    map.setView([s.y, s.x], Math.max(map.getZoom(), 1.5));
+    markers[id].openPopup();
+  }
+
+  // ---------- 一覧 ----------
+  function renderList(list) {
+    var ul = $("list");
+    ul.textContent = "";
+    var total = SHOPS.filter(function (s) { return s.park === state.park; }).length;
+    $("summary").textContent = list.length + "件表示（" + MAPS[state.park].name + "のお酒提供店 全" + total + "件）" + (state.me ? "・現在地から近い順" : "");
+    if (!list.length) { ul.appendChild(el("li", "empty", "条件に合うお店がありません")); return; }
+    list.forEach(function (s) {
+      var li = el("li", "card" + (s.closedNow ? " closed" : "") + (state.selected === s.id ? " sel" : ""));
+      li.dataset.id = s.id;
+      li.tabIndex = 0;
+      li.setAttribute("role", "button");
+      var top = el("div", "top");
+      top.appendChild(el("div", "name", s.name));
+      if (state.me) top.appendChild(el("div", "dist", fmtDist(s.dist)));
+      li.appendChild(top);
+      li.appendChild(el("div", "meta", s.area));
+      var bd = el("div", "badges");
+      bd.appendChild(el("span", "badge " + (s.mo ? "ok" : "ng"), "モバイルオーダー " + (s.mo ? "○" : "×")));
+      if (s.closedNow) bd.appendChild(el("span", "badge closed", "来園日は休止中"));
+      memos(s).forEach(function (m) { if (m.c !== "closed") bd.appendChild(el("span", "badge " + (m.c || ""), m.t)); });
+      li.appendChild(bd);
+      li.addEventListener("click", function () { focusShop(s.id); });
+      li.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); focusShop(s.id); } });
+      ul.appendChild(li);
+    });
+  }
+
+  function render() {
+    map.closePopup();
+    var list = visibleShops();
+    if (!list.some(function (s) { return s.id === state.selected; })) state.selected = null;
+    renderList(list);
+    renderPins(list);
+  }
+
+  // ---------- 現在地（オンの間は追従し、一覧を近い順にする） ----------
+  function inBounds(p, me) {
+    var b = MAPS[p].bounds, q = project(p, me[0], me[1]);
+    return q[0] >= b[0][1] && q[0] <= b[1][1] && q[1] >= b[0][0] && q[1] <= b[1][0];
+  }
+  function drawMe(pan) {
+    meLayer.clearLayers();
+    if (!state.me) return;
+    if (!inBounds(state.park, state.me)) {
+      var other = state.park === "land" ? "sea" : "land";
+      $("msg").textContent = "現在地は" + MAPS[state.park].name + "の地図の範囲外です" +
+        (inBounds(other, state.me) ? "（" + MAPS[other].name + "に切り替えると表示できます）。" : "。距離は直線距離です。");
+      return;
+    }
+    var q = project(state.park, state.me[0], state.me[1]), pos = [q[1], q[0]];
+    if (state.acc > 8) L.circle(pos, { radius: state.acc, color: "#2563eb", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(meLayer);
+    L.marker(pos, { icon: L.divIcon({ className: "", html: '<div class="mepin"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
+      interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(meLayer);
+    $("msg").textContent = "現在地を表示中（GPS精度 約" + Math.round(state.acc) + "m）。距離は直線距離です。";
+    if (pan) map.setView(pos, Math.max(map.getZoom(), 1));
+  }
+  function stopMe(text) {
+    if (state.watch != null) navigator.geolocation.clearWatch(state.watch);
+    state.watch = null; state.me = null;
+    $("meBtn").setAttribute("aria-pressed", "false");
+    $("msg").textContent = text || "";
+    meLayer.clearLayers();
+    render();
+  }
+  function startMe() {
+    if (!("geolocation" in navigator)) { $("msg").textContent = "この端末・ブラウザでは現在地を取得できません。"; return; }
+    $("meBtn").setAttribute("aria-pressed", "true");
+    $("msg").textContent = "現在地を取得しています…";
+    var first = true;
+    state.watch = navigator.geolocation.watchPosition(function (p) {
+      state.me = [p.coords.latitude, p.coords.longitude];
+      state.acc = p.coords.accuracy || 0;
+      var open = state.selected;            // 開いている吹き出しは位置更新で閉じない
+      render();
+      if (open != null && markers[open]) markers[open].openPopup();
+      drawMe(first);
+      first = false;
+    }, function (err) {
+      stopMe(err && err.code === 1 ? "位置情報の利用が許可されていません。ブラウザの設定で許可してください。" : "現在地を取得できませんでした。");
+    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+  }
+
+  // ---------- イベント ----------
+  Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function (b) {
+    b.addEventListener("click", function () {
+      if (state.park === b.dataset.park) return;
+      state.park = b.dataset.park;
+      state.selected = null;
+      Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      showPark();
+      render();
+      drawMe(false);
+    });
+  });
+  $("meBtn").addEventListener("click", function () { if (state.watch != null) stopMe(); else startMe(); });
+  $("fMo").addEventListener("click", function () { state.moOnly = !state.moOnly; this.setAttribute("aria-pressed", String(state.moOnly)); render(); });
+  $("fOpen").addEventListener("click", function () { state.openOnly = !state.openOnly; this.setAttribute("aria-pressed", String(state.openOnly)); render(); });
+  $("q").addEventListener("input", function (e) { state.q = e.target.value; render(); });
+
+  showPark();
+  render();
+})();
+</script>
+</body>
+</html>
