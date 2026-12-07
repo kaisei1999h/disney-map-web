@@ -829,7 +829,6 @@ var SHOPS = [{"park":"land","area":"ワールドバザール","name":"イース�
     if (s.approx) m.push({ t: "位置は目安" });
     return m;
   }
-  function pinClass(s) { return s.closedNow ? "closed" : (s.mo ? "ok" : "ng"); }
 
   function visibleShops() {
     var q = norm(state.q);
@@ -895,62 +894,12 @@ var SHOPS = [{"park":"land","area":"ワールドバザール","name":"イース�
   function renderPins(list) {
     pins.clearLayers();
     markers = {};
-  }
-  function renderMarkers(list) {
-    if (!map || !viewReady) return;
-    clearMarkers();
     list.forEach(function (s) {
       var m = L.marker([s.y, s.x], { icon: pinIcon(s), title: s.name, riseOnHover: true }).addTo(pins);
       m.bindPopup(function () { return popup(s); }, { maxWidth: 250, autoPanPadding: [16, 16] });
       m.on("popupopen", function () { select(s.id); });
       markers[s.id] = m;
     });
-    layoutPins();
-  }
-
-  // ピンの重なり解消：基準位置（s.pos）を今の倍率の画面座標に直し、PIN_GAP 未満に近いピン同士を押し離す。
-  // ずらし量は画面px のまま CSS 変数で見た目にだけ当てる（緯度経度は変えない）。こうするとズーム中もずれ幅が一定で、
-  // 終了時は差分だけがなめらかに動く。拡大すれば基準位置に戻る。決定的・再現可能
-  function layoutPins() {
-    if (!map || !map.project) return;
-    var ids = Object.keys(markers).map(Number).sort(function (a, b) { return a - b; });
-    if (!ids.length) return;
-    var z = map.getZoom(), img = MAP_IMAGES[state.park];
-    var tl = map.project(L.latLng(img.h, 0), z), br = map.project(L.latLng(0, img.w), z);
-    var pad = 24;
-    var pts = ids.map(function (id) {
-      var p = map.project(L.latLng(SHOPS[id].pos[0], SHOPS[id].pos[1]), z);
-      return { id: id, x: p.x, y: p.y, x0: p.x, y0: p.y };
-    });
-    for (var it = 0; it < 60; it++) {
-      var moved = false;
-      for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) {
-        var a = pts[i], b = pts[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy);
-        if (d >= PIN_GAP) continue;
-        if (d < 0.01) { var th = (hash32(String(a.id * 131 + b.id)) % 360) * Math.PI / 180; dx = Math.cos(th); dy = Math.sin(th); d = 1; }
-        var push = (PIN_GAP - d) / 2 + 0.5;
-        a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push;
-        moved = true;
-      }
-      pts.forEach(function (p) {   // 画像の外に出さない
-        p.x = Math.min(br.x - pad, Math.max(tl.x + pad, p.x));
-        p.y = Math.min(br.y - pad, Math.max(tl.y + pad, p.y));
-      });
-      if (!moved) break;
-    }
-    pinOff = {};
-    pts.forEach(function (p) { pinOff[p.id] = [p.x - p.x0, p.y - p.y0]; applyPinOffset(p.id); });
-  }
-  function applyPinOffset(id) {
-    var m = markers[id], o = pinOff[id] || [0, 0];
-    if (!m) return;
-    var e = m.getElement && m.getElement();
-    if (e && e.style && e.style.setProperty) {
-      e.style.setProperty("--dx", o[0].toFixed(1) + "px");
-      e.style.setProperty("--dy", o[1].toFixed(1) + "px");
-    }
-    var pp = m.getPopup && m.getPopup();   // ポップアップの矢印もずらした位置のピンを指す（既定の offset は [0,7]）
-    if (pp) { pp.options.offset = L.point(o[0], o[1] + 7); if (pp.isOpen && pp.isOpen()) pp.update(); }
   }
   function select(id) {
     var prev = state.selected;
