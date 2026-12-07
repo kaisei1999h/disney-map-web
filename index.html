@@ -97,7 +97,7 @@
   .mapbtns .solo { border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.22); font-size: 19px; }
 
   /* 地図下部の「一覧へ」ボタン */
-  .peek { position: absolute; z-index: 800; left: 50%; transform: translateX(-50%); bottom: calc(var(--sab) + 34px);
+  .peek { position: absolute; z-index: 960;   /* 読み込み中・地図エラー時も一覧へ行けるよう最前面 */ left: 50%; transform: translateX(-50%); bottom: calc(var(--sab) + 34px);
     min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 18px; border-radius: 999px;
     background: #1d1f23; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap;
     box-shadow: 0 4px 14px rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.9); }
@@ -137,7 +137,11 @@
   }
 
   /* ---------- ピン（36px円形＋白枠＋影、🍺、枠色でモバイルオーダー可否） ---------- */
-  .pin-wrap { background: none; border: 0; }            /* タップ領域 44px（見た目は36px） */
+  .leaflet-marker-icon.pin-wrap { background: none; border: 0; pointer-events: none; }
+  /* タップ領域 44px（見た目は36px）。重なり解消のずらし量（--dx/--dy）だけ動かす */
+  .pin-hit { position: absolute; left: 0; top: 0; width: 44px; height: 44px; pointer-events: auto; cursor: pointer;
+    transform: translate(var(--dx, 0px), var(--dy, 0px)); transition: transform .22s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .pin-hit { transition: none; } }
   .pin { position: absolute; left: 4px; top: 4px; width: 36px; height: 36px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center; font-size: 18px; line-height: 1;
     background: #fff; border: 4px solid #6b7280;
@@ -186,9 +190,9 @@
   .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .chip { min-height: 44px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
     padding: 6px 10px; font-size: 13px; font-weight: 700; line-height: 1.3; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: left; }
-  .chip::before { content: ""; width: 16px; height: 16px; border-radius: 5px; border: 2px solid var(--sub); flex: none; }
+  .chip::before { content: ""; width: 16px; height: 16px; border-radius: 5px; border: 2px solid var(--sub); flex: none;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; line-height: 1; }
   .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .chip::before { display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; line-height: 1; }
   .chip[aria-pressed="true"]::before { content: "✓"; border-color: #fff; background: #fff; color: var(--accent); }
   .row { display: flex; gap: 8px; }
   .row > * { flex: 1; min-width: 0; }
@@ -666,8 +670,10 @@
   var INITIAL_DZ = 0.8;       // 初期表示でピンの範囲に寄せるときの上限（全体表示から何段階まで寄るか）
   var PIN_GAP = 44;           // ピン同士の最小間隔（画面px）。見た目の直径 約43px（36px＋白枠＋縁）
   var fitZoom = -3;           // 現在の画面で画像全体が収まる倍率（showParkImage/resize で更新）
-  var loadSeq = 0, slowTimer = null, viewReady = false;
-  var focusSeq = 0, focusMoveEnd = null;   // 一覧タップの連打で古い店のポップアップが開かないようにする   // viewReady: 今のパークの全体表示が済み、ピンを置ける状態
+  var loadSeq = 0, slowTimer = null, safetyTimer = null;
+  var viewReady = false;                   // 今のパークの全体表示が済み、ピンを置ける状態
+  var focusSeq = 0, focusMoveEnd = null;   // 一覧タップの連打で古い店のポップアップが開かないようにする
+  var pinOff = {};                         // 重なり解消のためのピンのずらし量（画面px）。緯度経度は基準位置のまま
 
   function parkBounds(p) { return [[0, 0], [MAP_IMAGES[p].h, MAP_IMAGES[p].w]]; }
 
@@ -680,7 +686,7 @@
     clearTimeout(slowTimer);
     slowTimer = setTimeout(function () { $("loaderSub").textContent = "高画質の地図を準備しています。通信状況によっては少し時間がかかります…"; }, 4000);
   }
-  function hideLoader() { clearTimeout(slowTimer); $("loader").classList.add("hide"); }
+  function hideLoader() { clearTimeout(slowTimer); clearTimeout(safetyTimer); $("loader").classList.add("hide"); }
   function loaderError(msg) {
     clearTimeout(slowTimer);
     var ld = $("loader");
@@ -733,10 +739,13 @@
   function updateZoomLimits() {
     if (!map) return;
     map.invalidateSize();
-    var z = map.getBoundsZoom(parkBounds(state.park), false);
-    if (!isFinite(z)) return;
-    fitZoom = Math.min(z, MAX_ZOOM);
-    map.setMinZoom(fitZoom - 0.25);
+    // getBoundsZoom は今の minZoom で頭打ちになるため、全体表示の倍率は地図の大きさから直接計算する
+    var sz = map.getSize(), img = MAP_IMAGES[state.park];
+    if (!sz || !sz.x || !sz.y) return;
+    fitZoom = Math.min(MAX_ZOOM, Math.log2(Math.min(sz.x / img.w, sz.y / img.h)));
+    // setMinZoom は現在の倍率が下回るとアニメーション付きで自動ズームし、直後の fitBounds を上書きするので直接代入する
+    map.options.minZoom = fitZoom - 0.25;
+    if (map.getZoom() < map.options.minZoom) map.setZoom(map.options.minZoom, { animate: false });
   }
   function focusZoom() { return Math.min(MAX_ZOOM, fitZoom + FOCUS_DZ); }
 
@@ -759,14 +768,22 @@
       function finish() {
         if (done || seq !== loadSeq) return;
         done = true;
+        clearTimeout(safetyTimer);
         nextFrame(function () { if (seq === loadSeq) hideLoader(); });
       }
+      // 安全策：load/decode の通知が来ないまま止まって見えないよう、20秒で表示を片付ける
+      clearTimeout(safetyTimer);
+      safetyTimer = setTimeout(function () {
+        if (done || seq !== loadSeq) return;
+        var im = ov.getElement && ov.getElement();
+        if (im && im.complete && im.naturalWidth) finish(); else loaderError("地図画像を表示できませんでした（ページを再読み込みしてください）");
+      }, 20000);
       ov.on("load", function () {
         var img = ov.getElement && ov.getElement();
         // 画像のデコード完了まで待ってから読み込み表示を消す（大きな画像で一瞬白くなるのを防ぐ）
         if (img && img.decode) img.decode().then(finish, finish); else finish();
       });
-      ov.on("error", function () { if (seq === loadSeq) loaderError("地図画像を読み込めませんでした"); });
+      ov.on("error", function () { if (seq === loadSeq) { done = true; clearTimeout(safetyTimer); loaderError("地図画像を読み込めませんでした"); } });
       ov.addTo(map);
       map.setMaxBounds(L.latLngBounds(b).pad(0.2));
       initialView();
@@ -795,7 +812,10 @@
     updateZoomLimits();
     var b = parkBounds(state.park), list = visibleShops();
     map.fitBounds(b, { animate: false });
-    if (list.length) {
+    // 地図枠が画像より十分縦長のとき（縦向きスマホ）だけ寄せる。横長の画面では全体表示で余白が出ないのでそのまま
+    var sz = map.getSize ? map.getSize() : null, img = MAP_IMAGES[state.park];
+    var tall = !sz || !sz.x || (sz.y / sz.x) > (img.h / img.w) * 1.15;
+    if (list.length && tall) {
       map.fitBounds(L.latLngBounds(list.map(function (s) { return s.pos; })), {
         animate: false, paddingTopLeft: [36, legendBottom() + 28], paddingBottomRight: [72, 110],
         maxZoom: Math.min(MAX_ZOOM, fitZoom + INITIAL_DZ)
@@ -814,7 +834,7 @@
 
   function pinIcon(s) {
     var cls = "pin " + pinClass(s) + (state.selected === s.id ? " sel" : "");
-    return L.divIcon({ className: "pin-wrap", html: '<div class="' + cls + '">🍺</div>', iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -20] });
+    return L.divIcon({ className: "pin-wrap", html: '<div class="pin-hit"><div class="' + cls + '">🍺</div></div>', iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -20] });
   }
 
   // ポップアップの幅：右側の地図ボタン（約56px）と左右の余白を除いた幅に収める
@@ -854,7 +874,7 @@
     if (!map || !viewReady) return;
     clearMarkers();
     list.forEach(function (s) {
-      var m = L.marker(s.pos, { icon: pinIcon(s), title: s.name, alt: s.name, keyboard: true, riseOnHover: true,
+      var m = L.marker(s.pos, { icon: pinIcon(s), title: s.name, keyboard: true, riseOnHover: true,
         zIndexOffset: state.selected === s.id ? 1000 : 0 });
       var pp = L.popup(popupOpts());
       pp._shopId = s.id;
@@ -867,7 +887,8 @@
   }
 
   // ピンの重なり解消：基準位置（s.pos）を今の倍率の画面座標に直し、PIN_GAP 未満に近いピン同士を押し離す。
-  // 拡大すれば基準位置に戻る。基準位置そのものは変えない（決定的・再現可能）
+  // ずらし量は画面px のまま CSS 変数で見た目にだけ当てる（緯度経度は変えない）。こうするとズーム中もずれ幅が一定で、
+  // 終了時は差分だけがなめらかに動く。拡大すれば基準位置に戻る。決定的・再現可能
   function layoutPins() {
     if (!map || !map.project) return;
     var ids = Object.keys(markers).map(Number).sort(function (a, b) { return a - b; });
@@ -877,7 +898,7 @@
     var pad = 24;
     var pts = ids.map(function (id) {
       var p = map.project(L.latLng(SHOPS[id].pos[0], SHOPS[id].pos[1]), z);
-      return { id: id, x: p.x, y: p.y };
+      return { id: id, x: p.x, y: p.y, x0: p.x, y0: p.y };
     });
     for (var it = 0; it < 60; it++) {
       var moved = false;
@@ -895,7 +916,19 @@
       });
       if (!moved) break;
     }
-    pts.forEach(function (p) { markers[p.id].setLatLng(map.unproject(L.point(p.x, p.y), z)); });
+    pinOff = {};
+    pts.forEach(function (p) { pinOff[p.id] = [p.x - p.x0, p.y - p.y0]; applyPinOffset(p.id); });
+  }
+  function applyPinOffset(id) {
+    var m = markers[id], o = pinOff[id] || [0, 0];
+    if (!m) return;
+    var e = m.getElement && m.getElement();
+    if (e && e.style && e.style.setProperty) {
+      e.style.setProperty("--dx", o[0].toFixed(1) + "px");
+      e.style.setProperty("--dy", o[1].toFixed(1) + "px");
+    }
+    var pp = m.getPopup && m.getPopup();   // ポップアップの矢印もずらした位置のピンを指す（既定の offset は [0,7]）
+    if (pp) { pp.options.offset = L.point(o[0], o[1] + 7); if (pp.isOpen && pp.isOpen()) pp.update(); }
   }
 
   function setSelected(id) {
@@ -905,6 +938,7 @@
       if (k == null || !markers[k]) return;
       markers[k].setIcon(pinIcon(SHOPS[k]));
       markers[k].setZIndexOffset(k === state.selected ? 1000 : 0);
+      applyPinOffset(k);
     });
     Array.prototype.forEach.call(document.querySelectorAll("#list .card"), function (c) {
       c.classList.toggle("sel", Number(c.dataset.id) === state.selected);
