@@ -26,7 +26,7 @@ function page(key) {
   // 同じ番号（同じ店の別窓口）のピンは1つにまとめる
   const seen = {}, pins = [];
   shops.forEach(s => { if (seen[s.no]) return; seen[s.no] = 1;
-    pins.push(`<div class="pin ${cls(s)}${s.no > 99 ? " w3" : ""}" style="left:${((s.x - x0) * k).toFixed(1)}px;top:${((H - s.y - y0) * k).toFixed(1)}px">${s.no}</div>`); });
+    pins.push(`<div class="pin ${cls(s)}" style="left:${((s.x - x0) * k).toFixed(1)}px;top:${((H - s.y - y0) * k).toFixed(1)}px">🍺<span>${s.no}</span></div>`); });
   const areas = [];
   shops.forEach(s => { let a = areas.find(a => a.n === s.area); if (!a) areas.push(a = { n: s.area, l: [] }); a.l.push(s); });
   const list = areas.map(a => `<section><h2>${esc(a.n)}</h2>` + a.l.map(s => {
@@ -36,7 +36,7 @@ function page(key) {
     if (s.xmas) memo.push("🎄 " + s.xmas);
     if (s.note) memo.push(s.note);
     if (s.closed) memo.push("休止 " + md(s.closed.from) + "〜" + md(s.closed.to));
-    return `<div class="row"><span class="no ${cls(s)}">${s.no}</span><div><b>${esc(s.name)}</b>` +
+    return `<div class="row"><span class="no ${cls(s)}">${s.no}</span><div><b>🍺 ${esc(s.name)}</b>` +
       `<span class="tag ${cls(s)}">${s.closedNow ? "来園日は休止中" : "モバイルオーダー " + (s.mo ? "○" : "×")}</span>` +
       (memo.length ? `<div class="memo">${esc(memo.join("　"))}</div>` : "") + `</div></div>`;
   }).join("") + `</section>`).join("");
@@ -52,9 +52,11 @@ function page(key) {
   #in { position: absolute; left: 0; top: 0; width: ${W}px; height: ${mapH}px; transform-origin: 0 0; transform: scale(${((W - 64) / W).toFixed(5)}); }
   #in img { position: absolute; left: ${(-x0 * k).toFixed(1)}px; top: ${(-y0 * k).toFixed(1)}px; width: ${(imgW * k).toFixed(1)}px; }
   #in svg { position: absolute; left: 0; top: 0; }
-  .pin { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #fff; border: 3.5px solid #15803d;
-    font-size: 14px; font-weight: 800; line-height: 23px; text-align: center; box-shadow: 0 0 0 2px #fff, 0 1px 6px rgba(0,0,0,.7); }
-  .pin.w3 { font-size: 11px; letter-spacing: -.04em; } .pin.ng { border-color: #6b7280; } .pin.closed { border-color: #b91c1c; color: #b91c1c; }
+  .pin { position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: #fff; border: 3.5px solid #15803d;
+    font-size: 17px; line-height: 25px; text-align: center; box-shadow: 0 0 0 2px #fff, 0 1px 6px rgba(0,0,0,.7); }
+  .pin span { position: absolute; left: 19px; top: -11px; min-width: 20px; height: 17px; padding: 0 4px; border-radius: 9px; background: #15803d; color: #fff;
+    font-size: 11.5px; font-weight: 800; line-height: 17px; box-shadow: 0 0 0 1.5px #fff; }
+  .pin.ng { border-color: #6b7280; } .pin.ng span { background: #6b7280; } .pin.closed { border-color: #b91c1c; } .pin.closed span { background: #b91c1c; }
   #list { columns: 3; column-gap: 26px; margin-top: 18px; }
   section { break-inside: avoid; margin-bottom: 14px; }
   h2 { font-size: 17px; margin: 0 0 6px; padding: 3px 10px; background: #1d1f23; color: #fff; border-radius: 6px; }
@@ -66,8 +68,8 @@ function page(key) {
   .memo { font-size: 12.5px; color: #5f6670; }
   footer { font-size: 12px; color: #5f6670; margin-top: 10px; line-height: 1.6; }
   </style><div id="sheet">
-  <h1>${esc(M.name)}　お酒が飲めるレストラン<small>来園日 2026/12/13（日）・全${shops.length}件</small></h1>
-  <div class="key"><span><i style="border-color:#15803d"></i>モバイルオーダー ○</span><span><i style="border-color:#6b7280"></i>モバイルオーダー ×</span><span><i style="border-color:#b91c1c"></i>来園日は休止中</span><span>数字は公式マップの店舗番号</span></div>
+  <h1>🍺 ${esc(M.name)}　お酒が飲めるレストラン<small>来園日 2026/12/13（日）・全${shops.length}件</small></h1>
+  <div class="key"><span><i style="border-color:#15803d"></i>モバイルオーダー ○</span><span><i style="border-color:#6b7280"></i>モバイルオーダー ×</span><span><i style="border-color:#b91c1c"></i>来園日は休止中</span><span>🍺 = お酒が飲めるお店（横の数字は公式マップの店舗番号）</span></div>
   <div id="map"><div id="in"><img src="${M.img}"><svg width="${W}" height="${mapH}"><path fill="#fff" fill-rule="evenodd" d="M0,0 H${W} V${mapH} H0 Z M${hole} Z"/></svg>${pins.join("")}</div></div>
   <div id="list">${list}</div>
   <footer>「モバイルオーダー○」は対象店舗かどうかを示します。受付中かどうか・時間枠の空き・営業時間は当日に公式アプリで確認してください。掲載は全店アルコール提供店舗（公式レストラン一覧 2026-11-16 時点、モバイルオーダー対象は 2026-12-05 に照合）。<br>地図画像出典：東京ディズニーリゾート公式サイト配布のパークマップ（個人利用）。</footer>
