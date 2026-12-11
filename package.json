@@ -1,0 +1,11 @@
+{
+  "name": "disney-map-web",
+  "private": true,
+  "scripts": {
+    "fetch": "node tools/fetch-osm.js",
+    "build": "node tools/build.js"
+  },
+  "devDependencies": {
+    "leaflet": "1.9.4"
+  }
+}
