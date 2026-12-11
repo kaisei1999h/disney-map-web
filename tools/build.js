@@ -1,4 +1,4 @@
-// src/page.html + OSM データ + 店舗データ → index.html（平面図）・story.html（絵地図）・official.html（公式マップ）。いずれも単一ファイル
+// src/page.html + OSM データ + 店舗データ → index.html（公式マップ）・osm.html（平面図）・story.html（絵地図）。いずれも単一ファイル
 // 使い方: node tools/fetch-osm.js（初回・地図更新時） → node tools/build.js
 const fs = require("fs"), path = require("path");
 const { PARKS, projector } = require("./geo");
@@ -123,7 +123,7 @@ function buildOfficial() {
 const js = v => JSON.stringify(v).replace(/</g, "\\u003c");
 const leaflet = path.dirname(require.resolve("leaflet/package.json"));
 const template = fs.readFileSync(path.join(root, "src/page.html"), "utf8");
-const OUTPUTS = { plain: "index.html", story: "story.html", official: "official.html" };
+const OUTPUTS = { official: "index.html", plain: "osm.html", story: "story.html" };
 for (const theme of Object.keys(OUTPUTS)) {
   const off = theme === "official" ? buildOfficial() : null;
   const maps = off ? off.maps : buildMaps(theme);
