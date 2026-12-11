@@ -3,7 +3,9 @@
 // mo: モバイルオーダー対象（null = 未確認）, moOnly: モバイルオーダー専用, alc: お酒メモ, xmas: 期間限定メモ, closed: 休止期間, note: その他
 // wish: 行きたいお店リスト（Holiday Food Map）の番号。番号なし（＋印）の店は []
 // items: リストの画像でその店に付いているアイコン（beer ビール / wine ワイン / soup スープ / churro チョコチュロス）。画像の並び順
-// extra: アルコール提供店の一覧には無いが、行きたいお店リストにあるので載せている店（お酒・モバイルオーダーは未確認）
+// extra: アルコール提供店の一覧には無いが、行きたいお店リストにあるので載せている店（お酒の提供は未確認）。
+//        モバイルオーダー対象は 2026-12-11 に公式サイト（モバイルオーダー対象店舗のページ・各店舗ページ）の検索結果で確認。
+//        公式ページを直接は読めていないので、対象一覧・店舗ページに表示が見つからなかった店を false としている
 module.exports = [
   // ---- 東京ディズニーランド (19) ----
   { park: "land", area: "ワールドバザール", name: "イーストサイド・カフェ", osm: "n3692911384", mo: false, alc: "ワイン・ビール" },
@@ -62,13 +64,13 @@ module.exports = [
   { park: "sea", area: "ミステリアスアイランド", name: "ノーチラスギャレー", wish: [16], items: ["wine", "beer"], osm: "n12082058565", mo: true,
     xmas: "クリスマス：ホットワイン（赤）¥830（2027-04-11まで）" }
   // ---- 行きたいお店リストにある、上の一覧以外の店（東京ディズニーシー 9） ----
-  ,{ park: "sea", area: "メディテレーニアンハーバー", name: "マンマ・ビスコッティーズ・ベーカリー", osm: "n3694785877", mo: null, extra: true, wish: [], items: ["soup"] },
-  { park: "sea", area: "アメリカンウォーターフロント", name: "ケープコッド・クックオフ", osm: "n3694802598", mo: null, extra: true, wish: [], items: ["soup", "beer"] },
-  { park: "sea", area: "アメリカンウォーターフロント", name: "ハドソンリバー・ハーベスト", osm: "n12091087407", mo: null, extra: true, wish: [6], items: ["churro"] },
-  { park: "sea", area: "アメリカンウォーターフロント", name: "リバティ・ランディング・ダイナー", osm: "n6173740397", mo: null, extra: true, wish: [], items: ["churro"] },
-  { park: "sea", area: "ロストリバーデルタ", name: "エクスペディション・イート", osm: "n12069723021", mo: null, extra: true, wish: [10] },
-  { park: "sea", area: "ロストリバーデルタ", name: "ロストリバークックハウス", osm: "n7917454507", mo: null, extra: true, wish: [11] },
-  { park: "sea", area: "アラビアンコースト", name: "サルタンズ・オアシス", osm: "n10983624151", mo: null, extra: true, wish: [14], items: ["churro"] },
-  { park: "sea", area: "アラビアンコースト", name: "オープンセサミ", osm: "n12133309331", mo: null, extra: true, wish: [], items: ["churro"] },
-  { park: "sea", area: "マーメイドラグーン", name: "セバスチャンのカリプソキッチン", osm: "n12020430893", mo: null, extra: true, wish: [15], items: ["soup"] }
+  ,{ park: "sea", area: "メディテレーニアンハーバー", name: "マンマ・ビスコッティーズ・ベーカリー", osm: "n3694785877", mo: false, extra: true, wish: [], items: ["soup"] },
+  { park: "sea", area: "アメリカンウォーターフロント", name: "ケープコッド・クックオフ", osm: "n3694802598", mo: true, extra: true, wish: [], items: ["soup", "beer"], note: "事前予約が必要（公式マップの記載）" },
+  { park: "sea", area: "アメリカンウォーターフロント", name: "ハドソンリバー・ハーベスト", osm: "n12091087407", mo: true, extra: true, wish: [6], items: ["churro"] },
+  { park: "sea", area: "アメリカンウォーターフロント", name: "リバティ・ランディング・ダイナー", osm: "n6173740397", mo: false, extra: true, wish: [], items: ["churro"], closed: { from: "2026-12-26", to: "2027-06-30" } },
+  { park: "sea", area: "ロストリバーデルタ", name: "エクスペディション・イート", osm: "n12069723021", mo: false, extra: true, wish: [10] },
+  { park: "sea", area: "ロストリバーデルタ", name: "ロストリバークックハウス", osm: "n7917454507", mo: false, extra: true, wish: [11] },
+  { park: "sea", area: "アラビアンコースト", name: "サルタンズ・オアシス", osm: "n10983624151", mo: false, extra: true, wish: [14], items: ["churro"] },
+  { park: "sea", area: "アラビアンコースト", name: "オープンセサミ", osm: "n12133309331", mo: false, extra: true, wish: [], items: ["churro"] },
+  { park: "sea", area: "マーメイドラグーン", name: "セバスチャンのカリプソキッチン", osm: "n12020430893", mo: true, extra: true, wish: [15], items: ["soup"] }
 ];
