@@ -148,7 +148,8 @@
   <div id="map" aria-label="パークの地図"></div>
   <div class="controls">
     <button type="button" class="chip" id="meBtn" aria-pressed="false">📍 現在地</button>
-    <button type="button" class="chip" id="fWish" aria-pressed="false">★ 行きたいお店のみ</button>
+    <button type="button" class="chip" id="fAlc" aria-pressed="true">🍺 お酒のお店</button>
+    <button type="button" class="chip" id="fWish" aria-pressed="true">★ 行きたいお店</button>
     <button type="button" class="chip" id="fMo" aria-pressed="true">モバイルオーダー○のみ</button>
     <button type="button" class="chip" id="fOpen" aria-pressed="true">休止中を除く</button>
     <button type="button" class="chip official-only" id="fLegend" aria-pressed="false">凡例を隠す</button>
@@ -162,7 +163,7 @@
 <footer>
   <p>「モバイルオーダー○」は対象店舗かどうかを示します。受付中かどうか・時間枠の空き・営業時間は当日に公式アプリで確認してください。</p>
   <p>掲載は全店アルコール提供店舗（公式レストラン一覧 2026-11-16 時点、モバイルオーダー対象は 2026-12-05 に照合）。「位置は目安」の店舗は隣接施設からの推定位置です。</p>
-  <p>赤い番号のピンと「★ 行きたい」は、行きたいお店リスト（Holiday Food Map の 1〜16。＋は番号なしの店）です。リストの店は絞り込みに関係なく表示します。「お酒の提供は未確認」の店は上の一覧に無い店で、モバイルオーダー対象かも未確認です。</p>
+  <p>赤い番号のピンと「★ 行きたい」は、行きたいお店リスト（Holiday Food Map の 1〜16。＋は番号なしの店）です。「🍺 お酒のお店」「★ 行きたいお店」で、それぞれの表示を切り替えられます。リストの店は「モバイルオーダー○のみ」「休止中を除く」に関係なく表示します。「お酒の提供は未確認」の店は上の一覧に無い店で、モバイルオーダー対象かも未確認です。</p>
   <p class="osm-only">地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors（ODbL）。公式マップと同じ向きに回転しています。</p>
   <p class="official-only">地図画像出典：東京ディズニーリゾート公式サイト配布のパークマップ（個人利用）。ピンは地図上の店舗番号の位置、現在地は実座標（© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors）を地図上の位置に換算したもので、数十mずれることがあります。</p>
   <p id="away" role="status" hidden>ディズニーにいません</p>
@@ -220,10 +221,12 @@
   Object.keys(MAPS).forEach(function (p) { MAPS[p].areas.forEach(function (a) { if (a.c) areaColor[a.n] = a.c; }); });
 
   // 見た目の設定は端末に覚えておく（保存できない環境では毎回初期値）
-  function load(k) { try { return localStorage.getItem("tdrmap." + k) === "1"; } catch (e) { return false; } }
+  function load(k, def) { try { var v = localStorage.getItem("tdrmap." + k); return v == null ? !!def : v === "1"; } catch (e) { return !!def; } }
   function save(k, v) { try { localStorage.setItem("tdrmap." + k, v ? "1" : "0"); } catch (e) {} }
-  var state = { park: "land", moOnly: true, openOnly: true, q: "", selected: null, me: null, acc: 0, watch: null, noLegend: load("noLegend"), wishOnly: false };
-  function hasWish(s) { return Array.isArray(s.wish); }
+  var state = { park: "land", moOnly: true, openOnly: true, q: "", selected: null, me: null, acc: 0, watch: null, noLegend: load("noLegend"), alc: load("alc", true), wish: load("wish", true) };
+  // 「行きたいお店」をオフにしている間は、リストの印を付けない（ふつうのお酒のお店として扱う）
+  function hasWish(s) { return state.wish && Array.isArray(s.wish); }
+  function hasWishPark() { return state.wish && SHOPS.some(function (s) { return s.park === state.park && Array.isArray(s.wish); }); }
   function wishText(s) { return s.wish.length ? s.wish.join("・") : "＋"; }
   function moText(s) { return "モバイルオーダー " + (s.mo == null ? "未確認" : s.mo ? "○" : "×"); }
   $("fLegend").setAttribute("aria-pressed", String(state.noLegend));
@@ -244,9 +247,10 @@
   function visibleShops() {
     var q = norm(state.q);
     var list = SHOPS.filter(function (s) {
-      // 行きたいお店は、モバイルオーダー・休止中の絞り込みに関係なく常に表示する
+      // 「お酒のお店」「行きたいお店」のどちらかがオンで該当すれば表示する。
+      // 行きたいお店は、モバイルオーダー・休止中の絞り込みに関係なく表示する
       return s.park === state.park && (!q || s.key.indexOf(q) !== -1) &&
-        (hasWish(s) ? true : !state.wishOnly && (!state.moOnly || s.mo) && (!state.openOnly || !s.closedNow));
+        (hasWish(s) || (state.alc && !s.extra && (!state.moOnly || s.mo) && (!state.openOnly || !s.closedNow)));
     });
     // 行きたいお店を番号順で先頭に（現在地オンのときは近い順が優先）
     var rank = function (s) { return !hasWish(s) ? 2000 : s.wish.length ? s.wish[0] : 1000; };
@@ -357,7 +361,7 @@
     var total = SHOPS.filter(function (s) { return s.park === state.park && !s.extra; }).length;
     var wishN = list.filter(hasWish).length;
     $("summary").textContent = list.length + "件表示（" + MAPS[state.park].name + "のお酒提供店 全" + total + "件" + "）" + (wishN ? "・行きたいお店 " + wishN + "件" : "") + (state.me ? "・現在地から近い順" : "");
-    if (!list.length) { ul.appendChild(el("li", "empty", "条件に合うお店がありません")); return; }
+    if (!list.length) { ul.appendChild(el("li", "empty", !state.alc && !hasWishPark() ? "「お酒のお店」がオフです" : "条件に合うお店がありません")); return; }
     list.forEach(function (s) {
       var li = el("li", "card" + (s.closedNow ? " closed" : "") + (hasWish(s) ? " wish" : "") + (state.selected === s.id ? " sel" : ""));
       li.dataset.id = s.id;
@@ -383,10 +387,8 @@
 
   function render() {
     map.closePopup();
-    // 「行きたいお店のみ」は、そのパークにリストの店があるときだけ出す
-    var any = SHOPS.some(function (s) { return s.park === state.park && hasWish(s); });
-    $("fWish").style.display = any ? "" : "none";
-    if (!any && state.wishOnly) { state.wishOnly = false; $("fWish").setAttribute("aria-pressed", "false"); }
+    // 「行きたいお店」は、そのパークにリストの店があるときだけ出す
+    $("fWish").style.display = SHOPS.some(function (s) { return s.park === state.park && Array.isArray(s.wish); }) ? "" : "none";
     var list = visibleShops();
     if (!list.some(function (s) { return s.id === state.selected; })) state.selected = null;
     renderList(list);
@@ -462,7 +464,10 @@
     });
   });
   $("meBtn").addEventListener("click", function () { if (state.watch != null) stopMe(); else startMe(); });
-  $("fWish").addEventListener("click", function () { state.wishOnly = !state.wishOnly; this.setAttribute("aria-pressed", String(state.wishOnly)); render(); });
+  $("fAlc").setAttribute("aria-pressed", String(state.alc));
+  $("fWish").setAttribute("aria-pressed", String(state.wish));
+  $("fAlc").addEventListener("click", function () { state.alc = !state.alc; save("alc", state.alc); this.setAttribute("aria-pressed", String(state.alc)); render(); });
+  $("fWish").addEventListener("click", function () { state.wish = !state.wish; save("wish", state.wish); this.setAttribute("aria-pressed", String(state.wish)); render(); });
   $("fMo").addEventListener("click", function () { state.moOnly = !state.moOnly; this.setAttribute("aria-pressed", String(state.moOnly)); render(); });
   $("fOpen").addEventListener("click", function () { state.openOnly = !state.openOnly; this.setAttribute("aria-pressed", String(state.openOnly)); render(); });
   $("fLegend").addEventListener("click", function () { state.noLegend = !state.noLegend; save("noLegend", state.noLegend); this.setAttribute("aria-pressed", String(state.noLegend)); showPark(); drawMe(false); });
