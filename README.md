@@ -11,6 +11,8 @@
 
 行きたいお店リスト（`tools/shops.js` の `wish`）の店は赤い番号ピンで表示する。「🍺 お酒のお店」「★ 行きたいお店」で、それぞれの表示をオンオフできる（設定は端末に保存）。
 
+「⬇ お酒マップ画像」は、アルコール提供店だけを公式マップに載せた1枚画像（`download/osake-map-land.jpg`・`osake-map-sea.jpg`）を保存するリンク。画像は `npm run image`（`tools/make-image.js`、Playwright が必要）で作り直す。店舗データを変えたら `npm run build` のあとに実行する。
+
 ## 更新方法
 
 ```sh

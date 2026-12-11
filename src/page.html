@@ -71,6 +71,7 @@
 
   .controls { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  a.chip { text-decoration: none; color: inherit; display: inline-block; }
   .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
   #meBtn[aria-pressed="true"] { background: var(--me); border-color: var(--me); color: #fff; }
   #q { flex: 1 1 140px; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 12px; font-size: 16px; }
@@ -156,6 +157,7 @@
     <button type="button" class="chip" id="fMo" aria-pressed="true">モバイルオーダー○のみ</button>
     <button type="button" class="chip" id="fOpen" aria-pressed="true">休止中を除く</button>
     <button type="button" class="chip official-only" id="fLegend" aria-pressed="false">凡例を隠す</button>
+    <a class="chip" id="dl" href="download/osake-map-land.jpg" download>⬇ お酒マップ画像</a>
     <input type="search" id="q" placeholder="店名・エリアで検索" aria-label="店名・エリアで検索" autocomplete="off">
   </div>
   <div id="msg" aria-live="polite"></div>
@@ -291,6 +293,7 @@
 
   function showPark() {
     var M = MAPS[state.park];
+    $("dl").href = "download/osake-map-" + state.park + ".jpg";     // 画像は tools/make-image.js で作る（お酒のお店だけ）
     if (!imgUrl[state.park]) imgUrl[state.park] = M.img || URL.createObjectURL(new Blob([M.svg], { type: "image/svg+xml" }));
     if (overlay) map.removeLayer(overlay);
     overlay = L.imageOverlay(imgUrl[state.park], M.bounds).addTo(map);
