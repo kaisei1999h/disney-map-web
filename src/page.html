@@ -111,6 +111,14 @@
   .theme-story #meBtn[aria-pressed="true"] { background: var(--me); border-color: var(--me); }
   .theme-story .card { border-radius: 14px; border-left: 6px solid var(--line); }
   .theme-story .card.sel { border-color: var(--me); }
+
+  /* ---------- 公式イラストマップ版（official.html） ---------- */
+  .official-only { display: none; }
+  .theme-official .official-only { display: block; }
+  .theme-official .osm-only { display: none; }
+  .theme-official #map { background: #fff; }
+  .theme-official .pin { box-shadow: 0 0 0 2px #fff, 0 1px 6px rgba(0,0,0,.7); }
+  .theme-official .pinname { background: rgba(255,255,255,.88); padding: 0 5px; border-radius: 6px; text-shadow: none; top: 30px; }
 </style>
 </head>
 <body class="theme-__THEME__">
@@ -138,7 +146,8 @@
 <footer>
   <p>「モバイルオーダー○」は対象店舗かどうかを示します。受付中かどうか・時間枠の空き・営業時間は当日に公式アプリで確認してください。</p>
   <p>掲載は全店アルコール提供店舗（公式レストラン一覧 2026-11-16 時点、モバイルオーダー対象は 2026-12-05 に照合）。「位置は目安」の店舗は隣接施設からの推定位置です。</p>
-  <p>地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors（ODbL）。公式マップと同じ向きに回転しています。</p>
+  <p class="osm-only">地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors（ODbL）。公式マップと同じ向きに回転しています。</p>
+  <p class="official-only">地図画像出典：東京ディズニーリゾート公式サイト（個人利用）。ピンと現在地は、実座標（© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors）をイラスト上の位置に換算したもので、数十mずれることがあります。</p>
 </footer>
 
 <script>/*__LEAFLET_JS__*/</script>
@@ -166,6 +175,20 @@
     var u = (lng - M.lng0) * 111320 * Math.cos(M.lat0 * Math.PI / 180), v = (lat - M.lat0) * 110574;
     return [u * Math.cos(b) - v * Math.sin(b), u * Math.sin(b) + v * Math.cos(b)];
   }
+  // メートル座標 → 地図上の座標 [x, y]。公式イラスト版は目印の対応点から作った薄板スプラインで変換する（tools/official/warp.js と同じ式）
+  function toMap(p, m) {
+    var t = MAPS[p].warp;
+    if (!t) return m;
+    var n = t.c.length, u = m[0], v = m[1];
+    var x = t.wx[n] + t.wx[n + 1] * u + t.wx[n + 2] * v, y = t.wy[n] + t.wy[n + 1] * u + t.wy[n + 2] * v;
+    for (var i = 0; i < n; i++) {
+      var r = Math.hypot(u - t.c[i][0], v - t.c[i][1]), k = r < 1e-9 ? 0 : r * r * Math.log(r);
+      x += t.wx[i] * k; y += t.wy[i] * k;
+    }
+    return [x, MAPS[p].h - y];
+  }
+  // 拡大率の基準（1px = 1m を 0 とする）
+  function z0() { return Math.log(MAPS[state.park].scale || 1) / Math.LN2; }
   function fmtDist(m) { return m >= 1000 ? "約" + (m / 1000).toFixed(1) + "km" : "約" + Math.max(10, Math.round(m / 10) * 10) + "m"; }
   function fmtDate(d) { var p = d.split("-"); return Number(p[1]) + "/" + Number(p[2]); }
 
@@ -187,7 +210,8 @@
     if (s.xmas) m.push({ t: "🎄 " + s.xmas });
     if (s.note) m.push({ t: s.note });
     if (s.closed) m.push({ t: "休止 " + fmtDate(s.closed.from) + "〜" + fmtDate(s.closed.to), c: s.closedNow ? "closed" : "" });
-    if (s.approx) m.push({ t: "位置は目安" });
+    if (s.edge) m.push({ t: "地図の範囲外（端に表示）", c: "only" });
+    else if (s.approx) m.push({ t: "位置は目安" });
     return m;
   }
 
@@ -198,7 +222,7 @@
     });
     if (state.me) {
       var me = project(state.park, state.me[0], state.me[1]);
-      list.forEach(function (s) { s.dist = Math.hypot(s.x - me[0], s.y - me[1]); });
+      list.forEach(function (s) { s.dist = Math.hypot(s.mx - me[0], s.my - me[1]); });
       list.sort(function (a, b) { return a.dist - b.dist; });
     }
     return list;
@@ -215,7 +239,7 @@
     return L.divIcon({ className: "", html: d.outerHTML, iconSize: [0, 0] });
   }
   function onZoom() {
-    var z = map.getZoom(), c = map.getContainer().classList;
+    var z = map.getZoom() + z0(), c = map.getContainer().classList;
     c.toggle("z-far", z < 0);
     c.toggle("z-mid", z >= 0.75);
     c.toggle("z-near", z >= 1.5);
@@ -225,7 +249,7 @@
 
   function showPark() {
     var M = MAPS[state.park];
-    if (!imgUrl[state.park]) imgUrl[state.park] = URL.createObjectURL(new Blob([M.svg], { type: "image/svg+xml" }));
+    if (!imgUrl[state.park]) imgUrl[state.park] = M.img || URL.createObjectURL(new Blob([M.svg], { type: "image/svg+xml" }));
     if (overlay) map.removeLayer(overlay);
     overlay = L.imageOverlay(imgUrl[state.park], M.bounds).addTo(map);
     labels.clearLayers();
@@ -233,6 +257,8 @@
     M.areas.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("area", a.n, a.c), pane: "labels", interactive: false, keyboard: false, zIndexOffset: 100 }).addTo(labels); });
     map.setMaxBounds(L.latLngBounds(M.bounds).pad(0.1));
     map.invalidateSize();
+    map.setMinZoom(-5);
+    map.setMaxZoom(3 - z0());
     map.fitBounds(M.fit);
     map.setMinZoom(map.getZoom() - 0.5);
     onZoom();
@@ -279,7 +305,7 @@
   function focusShop(id) {
     var s = SHOPS[id];
     $("map").scrollIntoView({ behavior: "smooth", block: "center" });
-    map.setView([s.y, s.x], Math.max(map.getZoom(), 1.5));
+    map.setView([s.y, s.x], Math.max(map.getZoom(), 1.5 - z0()));
     markers[id].openPopup();
   }
 
@@ -322,7 +348,9 @@
 
   // ---------- 現在地（オンの間は追従し、一覧を近い順にする） ----------
   function inBounds(p, me) {
-    var b = MAPS[p].bounds, q = project(p, me[0], me[1]);
+    var M = MAPS[p], b = M.bounds, m = project(p, me[0], me[1]), q = toMap(p, m);
+    // イラスト版は対応点から離れると変換が当てにならないので、最寄りの対応点から 350m 以内だけ表示する
+    if (M.warp && !M.warp.c.some(function (c) { return Math.hypot(c[0] - m[0], c[1] - m[1]) < 350; })) return false;
     return q[0] >= b[0][1] && q[0] <= b[1][1] && q[1] >= b[0][0] && q[1] <= b[1][0];
   }
   function drawMe(pan) {
@@ -334,12 +362,14 @@
         (inBounds(other, state.me) ? "（" + MAPS[other].name + "に切り替えると表示できます）。" : "。距離は直線距離です。");
       return;
     }
-    var q = project(state.park, state.me[0], state.me[1]), pos = [q[1], q[0]];
-    if (state.acc > 8) L.circle(pos, { radius: state.acc, color: "#2563eb", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(meLayer);
+    var M = MAPS[state.park], q = toMap(state.park, project(state.park, state.me[0], state.me[1])), pos = [q[1], q[0]];
+    if (state.acc > 8) L.circle(pos, { radius: state.acc * (M.scale || 1), color: "#2563eb", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(meLayer);
     L.marker(pos, { icon: L.divIcon({ className: "", html: '<div class="mepin"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
       interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(meLayer);
-    $("msg").textContent = "現在地を表示中（GPS精度 約" + Math.round(state.acc) + "m）。距離は直線距離です。";
-    if (pan) map.setView(pos, Math.max(map.getZoom(), 1));
+    $("msg").textContent = "現在地を表示中（GPS精度 約" + Math.round(state.acc) + "m）。距離は直線距離です。" +
+      (M.warp ? "イラストはデフォルメされているため、地図上の位置は数十mずれることがあります。" : "");
+    if (pan) map.setView(pos, Math.max(map.getZoom(), 1 - z0()));
+    return true;
   }
   function stopMe(text) {
     if (state.watch != null) navigator.geolocation.clearWatch(state.watch);
@@ -360,8 +390,7 @@
       var open = state.selected;            // 開いている吹き出しは位置更新で閉じない
       render();
       if (open != null && markers[open]) markers[open].openPopup();
-      drawMe(first);
-      first = false;
+      if (drawMe(first)) first = false;     // 地図に表示できた最初の1回だけ、その位置へ移動する
     }, function (err) {
       stopMe(err && err.code === 1 ? "位置情報の利用が許可されていません。ブラウザの設定で許可してください。" : "現在地を取得できませんでした。");
     }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
