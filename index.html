@@ -747,9 +747,34 @@ svg.leaflet-image-layer.leaflet-interactive path {
   footer { max-width: 760px; margin: 16px auto calc(env(safe-area-inset-bottom) + 24px); padding: 0 12px; font-size: 11px; color: var(--sub); }
   footer p { margin: 4px 0; }
   footer a { color: inherit; }
+
+  /* ---------- 絵地図版（story.html） ---------- */
+  .theme-story { --bg: #fbf4e2; --card: #fffdf6; --line: #ead9b4; --land: #f5c542; --sea: #f5c542;
+    font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Zen Maru Gothic", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  @media (prefers-color-scheme: dark) { .theme-story { --bg: #17162b; --card: #22213d; --line: #3a3860; } }
+  .theme-story header { background: linear-gradient(120deg, #1f2f86, #5a2d91 70%, #7a3190); border-bottom: 3px solid #f5c542; color: #fff; }
+  .theme-story h1::before { content: "✨ "; }
+  .theme-story h1 small { color: #d9d4f5; }
+  .theme-story .seg { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); }
+  .theme-story .seg button { color: #fff; }
+  .theme-story .seg button + button { border-left-color: rgba(255,255,255,.3); }
+  .theme-story .seg button[aria-pressed="true"] { background: #f5c542; color: #2a1f5c; }
+  .theme-story #map { border: 3px solid #c9972b; border-radius: 16px; background: #f3e9d0; box-shadow: 0 2px 10px rgba(90,60,20,.18); }
+  .theme-story .pin { background: #fffdf2; box-shadow: 0 0 0 2px #fff, 0 2px 5px rgba(60,30,0,.55); }
+  .theme-story .lbl.area { color: #fff; background: #7c4a1e; padding: 1px 10px 2px; border-radius: 999px; border: 2px solid #fff;
+    text-shadow: none; box-shadow: 0 1px 4px rgba(60,30,0,.4); letter-spacing: .02em; }
+  .theme-story .z-far .lbl.area { padding: 0 6px 1px; border-width: 1.5px; }
+  .theme-story .z-near .lbl.area { opacity: .8; }
+  .theme-story .lbl.spot { color: #4a3728; font-weight: 700; }
+  .theme-story .pinname { color: #3a2a1c; }
+  .theme-story .chip, .theme-story #q { border-width: 2px; }
+  .theme-story .chip[aria-pressed="true"] { background: #5a2d91; border-color: #5a2d91; color: #fff; }
+  .theme-story #meBtn[aria-pressed="true"] { background: var(--me); border-color: var(--me); }
+  .theme-story .card { border-radius: 14px; border-left: 6px solid var(--line); }
+  .theme-story .card.sel { border-color: var(--me); }
 </style>
 </head>
-<body>
+<body class="theme-plain">
 <header>
   <h1>TDR お酒が飲めるレストラン<small>来園日 2026/12/13（日）</small></h1>
   <div class="seg" role="group" aria-label="パーク切替">
@@ -817,6 +842,9 @@ var SHOPS = [{"park":"land","area":"ワールドバザール","name":"イース�
     s.key = norm(s.name + s.area);
   });
 
+  var areaColor = {};
+  Object.keys(MAPS).forEach(function (p) { MAPS[p].areas.forEach(function (a) { if (a.c) areaColor[a.n] = a.c; }); });
+
   var state = { park: "land", moOnly: true, openOnly: true, q: "", selected: null, me: null, acc: 0, watch: null };
 
   function memos(s) {
@@ -848,8 +876,9 @@ var SHOPS = [{"park":"land","area":"ワールドバザール","name":"イース�
   map.createPane("labels").style.zIndex = 450;      // 文字ラベルはピンの下に描く
   var imgUrl = {}, overlay = null, labels = L.layerGroup().addTo(map), pins = L.layerGroup().addTo(map), markers = {}, meLayer = L.layerGroup().addTo(map);
 
-  function textIcon(cls, text) {
+  function textIcon(cls, text, color) {
     var d = el("div", "lbl " + cls, text);
+    if (color) d.style.background = color;
     return L.divIcon({ className: "", html: d.outerHTML, iconSize: [0, 0] });
   }
   function onZoom() {
@@ -868,7 +897,7 @@ var SHOPS = [{"park":"land","area":"ワールドバザール","name":"イース�
     overlay = L.imageOverlay(imgUrl[state.park], M.bounds).addTo(map);
     labels.clearLayers();
     M.spots.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("spot", a.n), pane: "labels", interactive: false, keyboard: false }).addTo(labels); });
-    M.areas.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("area", a.n), pane: "labels", interactive: false, keyboard: false, zIndexOffset: 100 }).addTo(labels); });
+    M.areas.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("area", a.n, a.c), pane: "labels", interactive: false, keyboard: false, zIndexOffset: 100 }).addTo(labels); });
     map.setMaxBounds(L.latLngBounds(M.bounds).pad(0.1));
     map.invalidateSize();
     map.fitBounds(M.fit);
@@ -931,6 +960,7 @@ var SHOPS = [{"park":"land","area":"ワールドバザール","name":"イース�
     list.forEach(function (s) {
       var li = el("li", "card" + (s.closedNow ? " closed" : "") + (state.selected === s.id ? " sel" : ""));
       li.dataset.id = s.id;
+      if (areaColor[s.area]) li.style.borderLeftColor = areaColor[s.area];
       li.tabIndex = 0;
       li.setAttribute("role", "button");
       var top = el("div", "top");
