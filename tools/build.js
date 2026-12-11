@@ -80,45 +80,38 @@ const baseShops = SHOPS.map(s => {
 // ---------- 公式イラストマップ版 ----------
 const OFFICIAL = require("./official/data");
 const { buildWarp, evalTps } = require("./official/warp");
-const PIN_TRUST_M = 60;      // イラストから読んだ位置と実座標からの換算がこれ以内なら、読んだ位置を使う
 
 function buildOfficial() {
   const maps = {}, shops = [];
   for (const key of Object.keys(PARKS)) {
-    const P = PARKS[key], proj = projector(key), im = OFFICIAL.IMAGES[key], pos = OFFICIAL.PIN_POS[key];
+    const P = PARKS[key], proj = projector(key), im = OFFICIAL.IMAGES[key], pins = OFFICIAL.PINS[key];
+    const k = im.w / OFFICIAL.SRC_W;                     // 原寸 px → 縮小後の画像 px
+    const base = n => n.replace(/（.*$/, "");            // 「（テラス席）」などは親店舗の番号を使う
+    const pin = s => { const t = pins[base(s.name)]; return t && t.x != null ? [t.x * k, t.y * k] : null; };
     const mine = baseShops.filter(s => s.park === key);
-    // 対応点：実位置が OSM にある店舗のうちイラスト上の位置が読まれているもの＋目印
-    const ctrl = mine.filter(s => pos[s.name] && !s.approx && !/（/.test(s.name))
-      .map(s => ({ n: s.name, u: s.mx, v: s.my, x: im.w * pos[s.name][0] / 100, y: im.h * pos[s.name][1] / 100 }))
-      .concat(OFFICIAL.GEO_CTRL[key].map(c => { const m = proj(c.lat, c.lng); return { n: c.name, u: m[0], v: m[1], x: im.w * c.x / 100, y: im.h * c.y / 100 }; }));
+    // 対応点：実位置が OSM にある店舗のうち番号アイコンの位置が分かっているもの＋目印
+    const ctrl = mine.filter(s => pin(s) && !s.approx && !/（/.test(s.name))
+      .map(s => ({ n: s.name, u: s.mx, v: s.my, x: pin(s)[0], y: pin(s)[1] }))
+      .concat(OFFICIAL.GEO_CTRL[key].map(c => { const m = proj(c.lat, c.lng); return { n: c.name, u: m[0], v: m[1], x: c.x * k, y: c.y * k }; }));
     const w = buildWarp(ctrl);
     const loo = w.used.map(q => q.loo).sort((a, b) => a - b);
     console.log("official", key, "対応点", w.used.length, "ずれ中央値", loo[loo.length >> 1].toFixed(0) + "m", "最大", loo[loo.length - 1].toFixed(0) + "m",
       "除外:", w.dropped.map(q => q.n + " " + q.loo.toFixed(0) + "m").join(" / ") || "なし");
 
-    const pts = [];
     mine.forEach(s => {
-      let q = evalTps(w.tps, s.mx, s.my);
-      const t = pos[s.name];
-      if (t) {
-        const r = [im.w * t[0] / 100, im.h * t[1] / 100];
-        if (Math.hypot(r[0] - q[0], r[1] - q[1]) / w.scale <= PIN_TRUST_M) q = r;
-        else console.log("  読み取り位置を不採用:", s.name, "（換算との差 " + (Math.hypot(r[0] - q[0], r[1] - q[1]) / w.scale).toFixed(0) + "m）");
-      }
-      const o = Object.assign({}, s);
-      // 画像の外に出る店舗は端に寄せて、その旨を表示する
-      const cx = Math.min(im.w - 40, Math.max(40, q[0])), cy = Math.min(im.h - 40, Math.max(40, q[1]));
-      if (cx !== q[0] || cy !== q[1]) o.edge = true;
-      o.x = Math.round(cx); o.y = Math.round(im.h - cy);
-      pts.push([o.x, o.y]);
+      // 番号アイコンの位置が分かっていればそこに置く。なければ実座標から換算する
+      let q = pin(s) || evalTps(w.tps, s.mx, s.my);
+      if (pin(s) && /（/.test(s.name)) q = [q[0] + 26, q[1] + 22];   // 同じ番号の別窓口は少しずらす
+      const o = Object.assign({}, s), t = pins[base(s.name)];
+      if (t) o.no = t.no;
+      o.x = Math.round(q[0]); o.y = Math.round(im.h - q[1]);
       shops.push(o);
     });
-    w.used.forEach(q => pts.push([q.x, im.h - q.y]));
-    const pad = 260, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const bx = OFFICIAL.PARK_BOX[key].map(v => v * k);
     maps[key] = {
       name: P.name, lat0: P.lat0, lng0: P.lng0, up: P.up,
       bounds: [[0, 0], [im.h, im.w]],
-      fit: [[Math.max(0, Math.min(...ys) - pad), Math.max(0, Math.min(...xs) - pad)], [Math.min(im.h, Math.max(...ys) + pad), Math.min(im.w, Math.max(...xs) + pad)]],
+      fit: [[im.h - bx[3], bx[0]], [im.h - bx[1], bx[2]]],
       areas: [], spots: [], scale: +w.scale.toFixed(3), h: im.h, warp: w.tps,
       img: "data:image/webp;base64," + fs.readFileSync(path.join(__dirname, "official", im.file)).toString("base64")
     };

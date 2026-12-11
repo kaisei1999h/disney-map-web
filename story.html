@@ -808,7 +808,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   <p>「モバイルオーダー○」は対象店舗かどうかを示します。受付中かどうか・時間枠の空き・営業時間は当日に公式アプリで確認してください。</p>
   <p>掲載は全店アルコール提供店舗（公式レストラン一覧 2026-11-16 時点、モバイルオーダー対象は 2026-12-05 に照合）。「位置は目安」の店舗は隣接施設からの推定位置です。</p>
   <p class="osm-only">地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors（ODbL）。公式マップと同じ向きに回転しています。</p>
-  <p class="official-only">地図画像出典：東京ディズニーリゾート公式サイト（個人利用）。ピンと現在地は、実座標（© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors）をイラスト上の位置に換算したもので、数十mずれることがあります。</p>
+  <p class="official-only">地図画像出典：東京ディズニーリゾート公式サイト配布のパークマップ（個人利用）。ピンは地図上の店舗番号の位置、現在地は実座標（© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors）を地図上の位置に換算したもので、数十mずれることがあります。</p>
 </footer>
 
 <script>/* @preserve
@@ -877,7 +877,7 @@ var SHOPS = [{"x":-53.6,"y":-176.9,"park":"land","area":"ワールドバザー�
     if (s.xmas) m.push({ t: "🎄 " + s.xmas });
     if (s.note) m.push({ t: s.note });
     if (s.closed) m.push({ t: "休止 " + fmtDate(s.closed.from) + "〜" + fmtDate(s.closed.to), c: s.closedNow ? "closed" : "" });
-    if (s.edge) m.push({ t: "地図の範囲外（端に表示）", c: "only" });
+    if (s.no) m.push({ t: "マップ番号 " + s.no });
     else if (s.approx) m.push({ t: "位置は目安" });
     return m;
   }
