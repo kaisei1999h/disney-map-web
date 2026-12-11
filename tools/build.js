@@ -73,7 +73,7 @@ const baseShops = SHOPS.map(s => {
   const dup = seen[k] = (seen[k] || 0) + 1;
   const out = { park: s.park, area: s.area, name: s.name, mo: s.mo, mx: r1(p[0] + (dup - 1) * 14), my: r1(p[1]) };
   if (!s.osm) out.approx = true;
-  ["moOnly", "alc", "xmas", "closed", "note", "wish", "extra"].forEach(f => { if (s[f]) out[f] = s[f]; });
+  ["moOnly", "alc", "xmas", "closed", "note", "wish", "items", "extra"].forEach(f => { if (s[f]) out[f] = s[f]; });
   return out;
 });
 

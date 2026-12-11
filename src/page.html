@@ -48,6 +48,9 @@
   #map .pin.wish { background: #b3262b; border-color: #fff; color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 0 0 2px #b3262b, 0 1px 5px rgba(0,0,0,.55); }
   #map .pin.wish.two { font-size: 10px; letter-spacing: -.03em; }
   #map .pin.wish.closed { background: #8a8a8a; box-shadow: 0 0 0 2px #8a8a8a, 0 1px 5px rgba(0,0,0,.55); }
+  .pinitems { position: absolute; left: 19px; top: -15px; white-space: nowrap; font-size: 11px; line-height: 16px; padding: 0 4px;
+    background: #fff; border: 1.5px solid #b3262b; border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
+  .z-far .pinitems { font-size: 8px; line-height: 12px; padding: 0 3px; left: 15px; top: -9px; border-width: 1px; }
   .z-far .pin { transform: scale(.72); border-width: 4px; }
   #map.z-far .pin.wish { transform: scale(.85); border-width: 3px; }
   .z-far .pin.sel { transform: scale(1); }
@@ -163,7 +166,7 @@
 <footer>
   <p>「モバイルオーダー○」は対象店舗かどうかを示します。受付中かどうか・時間枠の空き・営業時間は当日に公式アプリで確認してください。</p>
   <p>掲載は全店アルコール提供店舗（公式レストラン一覧 2026-11-16 時点、モバイルオーダー対象は 2026-12-05 に照合）。「位置は目安」の店舗は隣接施設からの推定位置です。</p>
-  <p>赤い番号のピンと「★ 行きたい」は、行きたいお店リスト（Holiday Food Map の 1〜16。＋は番号なしの店）です。「🍺 お酒のお店」「★ 行きたいお店」で、それぞれの表示を切り替えられます。リストの店は「モバイルオーダー○のみ」「休止中を除く」に関係なく表示します。「お酒の提供は未確認」の店は上の一覧に無い店で、モバイルオーダー対象かも未確認です。</p>
+  <p>赤い番号のピンと「★ 行きたい」は、行きたいお店リスト（Holiday Food Map の 1〜16。＋は番号なしの店）です。🍺🍷🍲🍫 はリストの画像でその店に付いているアイコン（ビール・ワイン・スープ・チョコチュロス）です。「🍺 お酒のお店」「★ 行きたいお店」で、それぞれの表示を切り替えられます。リストの店は「モバイルオーダー○のみ」「休止中を除く」に関係なく表示します。「お酒の提供は未確認」の店は上の一覧に無い店で、モバイルオーダー対象かどうかは 2026-12-11 に公式サイトの掲載で確認しました。</p>
   <p class="osm-only">地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors（ODbL）。公式マップと同じ向きに回転しています。</p>
   <p class="official-only">地図画像出典：東京ディズニーリゾート公式サイト配布のパークマップ（個人利用）。ピンは地図上の店舗番号の位置、現在地は実座標（© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors）を地図上の位置に換算したもので、数十mずれることがあります。</p>
   <p id="away" role="status" hidden>ディズニーにいません</p>
@@ -227,6 +230,9 @@
   // 「行きたいお店」をオフにしている間は、リストの印を付けない（ふつうのお酒のお店として扱う）
   function hasWish(s) { return state.wish && Array.isArray(s.wish); }
   function hasWishPark() { return state.wish && SHOPS.some(function (s) { return s.park === state.park && Array.isArray(s.wish); }); }
+  var ITEMS = { beer: ["🍺", "ビール"], wine: ["🍷", "ワイン"], soup: ["🍲", "スープ"], churro: ["🍫", "チョコチュロス"] };
+  function itemIcons(s) { return (s.items || []).map(function (k) { return ITEMS[k][0]; }).join(""); }
+  function itemText(s) { return (s.items || []).map(function (k) { return ITEMS[k][0] + " " + ITEMS[k][1]; }).join("・"); }
   function wishText(s) { return s.wish.length ? s.wish.join("・") : "＋"; }
   function moText(s) { return "モバイルオーダー " + (s.mo == null ? "未確認" : s.mo ? "○" : "×"); }
   $("fLegend").setAttribute("aria-pressed", String(state.noLegend));
@@ -266,6 +272,7 @@
   // ---------- 地図（座標は [y, x] メートル） ----------
   var map = L.map("map", { crs: L.CRS.Simple, minZoom: -2, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, attributionControl: false, maxBoundsViscosity: 0.9 });
   map.createPane("labels").style.zIndex = 450;      // 文字ラベルはピンの下に描く
+  map.createPane("items").style.zIndex = 590;       // お目当てのアイコンは、ピンの番号を隠さないようピンのすぐ下に描く
   var imgUrl = {}, overlay = null, mask = null, labels = L.layerGroup().addTo(map), pins = L.layerGroup().addTo(map), markers = {}, meLayer = L.layerGroup().addTo(map);
 
   function textIcon(cls, text, color) {
@@ -319,7 +326,7 @@
     var box = el("div", "pp");
     box.appendChild(el("b", null, s.name));
     box.appendChild(el("div", "s", s.area + (typeof s.dist === "number" && state.me ? "・現在地から" + fmtDist(s.dist) : "")));
-    if (hasWish(s)) box.appendChild(el("div", "wish", "★ 行きたいお店 " + wishText(s)));
+    if (hasWish(s)) box.appendChild(el("div", "wish", "★ 行きたいお店 " + wishText(s) + (s.items ? "　" + itemText(s) : "")));
     box.appendChild(el("div", s.mo ? "ok" : "ng", moText(s)));
     memos(s).forEach(function (m) { box.appendChild(el("div", m.c === "closed" ? "closed" : null, m.c === "closed" ? m.t + "（来園日は休止中）" : m.t)); });
     return box;
@@ -332,6 +339,8 @@
       m.bindPopup(function () { return popup(s); }, { maxWidth: 250, autoPanPadding: [16, 16] });
       m.on("popupopen", function () { select(s.id); });
       markers[s.id] = m;
+      if (hasWish(s) && s.items) L.marker([s.y, s.x], { pane: "items", interactive: false, keyboard: false,
+        icon: L.divIcon({ className: "", html: el("div", "pinitems", itemIcons(s)).outerHTML, iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(pins);
     });
   }
   function select(id) {
@@ -375,6 +384,7 @@
       li.appendChild(el("div", "meta", s.area));
       var bd = el("div", "badges");
       if (hasWish(s)) bd.appendChild(el("span", "badge wish", "★ 行きたい " + wishText(s)));
+      if (hasWish(s) && s.items) bd.appendChild(el("span", "badge", itemText(s)));
       bd.appendChild(el("span", "badge " + (s.mo ? "ok" : "ng"), moText(s)));
       if (s.closedNow) bd.appendChild(el("span", "badge closed", "来園日は休止中"));
       memos(s).forEach(function (m) { if (m.c !== "closed") bd.appendChild(el("span", "badge " + (m.c || ""), m.t)); });
