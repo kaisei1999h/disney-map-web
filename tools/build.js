@@ -1,4 +1,4 @@
-// src/page.html + OSM データ + 店舗データ → index.html（平面図）・story.html（絵地図）・official.html（公式イラストマップ）。いずれも単一ファイル
+// src/page.html + OSM データ + 店舗データ → index.html（平面図）・story.html（絵地図）・official.html（公式マップ）。いずれも単一ファイル
 // 使い方: node tools/fetch-osm.js（初回・地図更新時） → node tools/build.js
 const fs = require("fs"), path = require("path");
 const { PARKS, projector } = require("./geo");
@@ -112,6 +112,7 @@ function buildOfficial() {
       name: P.name, lat0: P.lat0, lng0: P.lng0, up: P.up,
       bounds: [[0, 0], [im.h, im.w]],
       fit: [[im.h - bx[3], bx[0]], [im.h - bx[1], bx[2]]],
+      poly: OFFICIAL.PARK_POLY[key].map(q => [Math.round(im.h - q[1] * k), Math.round(q[0] * k)]),
       areas: [], spots: [], scale: +w.scale.toFixed(3), h: im.h, warp: w.tps,
       img: "data:image/webp;base64," + fs.readFileSync(path.join(__dirname, "official", im.file)).toString("base64")
     };

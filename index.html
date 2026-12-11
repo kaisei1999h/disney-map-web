@@ -780,6 +780,56 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .theme-official #map { background: #fff; }
   .theme-official .pin { box-shadow: 0 0 0 2px #fff, 0 1px 6px rgba(0,0,0,.7); }
   .theme-official .pinname { background: rgba(255,255,255,.88); padding: 0 5px; border-radius: 6px; text-shadow: none; top: 30px; }
+  .chip.official-only { display: none; }
+  .theme-official .chip.official-only { display: inline-block; }
+  .mask { fill: #fff; fill-opacity: 1; stroke: none; }
+
+  /* ---------- フレンチガーリー（どの地図でも切り替えられる見た目） ---------- */
+  html.girly, html.girly body { color-scheme: light;
+    --bg: #fbf1ee; --card: #fffaf8; --text: #5b4044; --sub: #a3868b; --line: #efd3d6;
+    --ok: #c2607c; --ok-bg: #fde3ea; --ng: #a99a9c; --ng-bg: #f4ebe9;
+    --warn: #b0803a; --warn-bg: #fbf0d9; --closed: #b0566a; --closed-bg: #f6dfe3;
+    --land: #d98a9f; --sea: #8fa9c9; --me: #6f8fc4;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", Georgia, serif; }
+  html.girly body { background:
+    repeating-linear-gradient(90deg, rgba(232,170,182,.13) 0 14px, transparent 14px 28px),
+    repeating-linear-gradient(0deg, rgba(232,170,182,.13) 0 14px, transparent 14px 28px), var(--bg); }
+  html.girly header { background: #fffaf8; color: var(--text); border-bottom: 0; text-align: center;
+    box-shadow: 0 2px 10px rgba(190,120,135,.18); padding-bottom: 14px; }
+  html.girly header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 9px;
+    background: radial-gradient(circle at 9px 0, #fffaf8 8px, transparent 8.5px) 0 0 / 18px 9px repeat-x; }
+  html.girly h1 { font-family: "Didot", "Bodoni 72", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif; font-size: 16px; letter-spacing: .08em; font-weight: 600; }
+  html.girly h1::before { content: "🎀 "; }
+  html.girly h1::after { content: "Carte des Boissons"; display: block; font-style: italic; font-weight: 400; font-size: 12px; letter-spacing: .12em; color: #c98a98; }
+  html.girly h1 small { color: var(--sub); }
+  html.girly .seg { border: 1.5px solid #e6b9c1; border-radius: 999px; background: #fff; }
+  html.girly .seg button { color: var(--text); font-family: inherit; }
+  html.girly .seg button + button { border-left: 1.5px dotted #e6b9c1; }
+  html.girly .seg button[aria-pressed="true"][data-park="land"] { background: var(--land); color: #fff; }
+  html.girly .seg button[aria-pressed="true"][data-park="sea"] { background: var(--sea); color: #fff; }
+  html.girly #map { border: 4px double #e2a9b5; border-radius: 22px; background: #fdf6f3; box-shadow: 0 4px 14px rgba(190,120,135,.2); }
+  html.girly .mask { fill: #fdf6f3; }
+  html.girly .pin { background: #fff5f7; border: 2.5px solid #d9728f; box-shadow: 0 0 0 2px #fff, 0 2px 5px rgba(150,70,90,.45); }
+  html.girly .pin.ng { border-color: #b9aaac; border-style: dashed; background: #fff; }
+  html.girly .pin.closed { border-color: #b0566a; }
+  html.girly .pinname { color: #6b3f4a; }
+  html.girly .mepin { background: #6f8fc4; box-shadow: 0 0 0 2px #6f8fc4, 0 1px 5px rgba(0,0,0,.4); }
+  html.girly .lbl.area { color: #fff; background: #c98a98; padding: 1px 10px 2px; border-radius: 999px; border: 2px solid #fff; text-shadow: none; box-shadow: 0 1px 4px rgba(150,70,90,.3); }
+  html.girly .chip, html.girly #q { border: 1.5px solid #e6b9c1; background: #fffaf8; color: var(--text); }
+  html.girly .chip[aria-pressed="true"] { background: #d98a9f; border-color: #d98a9f; color: #fff; }
+  html.girly #meBtn[aria-pressed="true"] { background: var(--me); border-color: var(--me); }
+  html.girly .card { border: 1.5px dashed #e6b9c1; border-radius: 18px; background: #fffaf8; box-shadow: 0 2px 8px rgba(190,120,135,.1); padding: 11px 14px; }
+  html.girly .card.sel { border-style: solid; border-color: #d9728f; box-shadow: 0 0 0 2px #f6cfd8; }
+  html.girly .card .name { letter-spacing: .03em; }
+  html.girly .card .name::before { content: "♡ "; color: #d98a9f; }
+  html.girly .card .dist { color: var(--me); }
+  html.girly .badge { border-radius: 999px; padding: 2px 9px; }
+  html.girly .pp { color: #5b4044; font-family: "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif; }
+  html.girly .pp .ok { color: #c2607c; } html.girly .pp .ng { color: #a99a9c; }
+  html.girly .leaflet-popup-content-wrapper { border-radius: 18px; background: #fffaf8; }
+  html.girly .leaflet-popup-tip { background: #fffaf8; }
+  html.girly footer { text-align: center; }
+  html.girly footer::before { content: "— Bon appétit ♡ —"; display: block; font-style: italic; color: #c98a98; font-size: 13px; margin-bottom: 6px; letter-spacing: .1em; }
 </style>
 </head>
 <body class="theme-plain">
@@ -797,6 +847,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <button type="button" class="chip" id="meBtn" aria-pressed="false">📍 現在地</button>
     <button type="button" class="chip" id="fMo" aria-pressed="true">モバイルオーダー○のみ</button>
     <button type="button" class="chip" id="fOpen" aria-pressed="true">休止中を除く</button>
+    <button type="button" class="chip official-only" id="fLegend" aria-pressed="false">凡例を隠す</button>
+    <button type="button" class="chip" id="fGirly" aria-pressed="false">🎀 フレンチガーリー</button>
     <input type="search" id="q" placeholder="店名・エリアで検索" aria-label="店名・エリアで検索" autocomplete="off">
   </div>
   <div id="msg" aria-live="polite"></div>
@@ -868,7 +920,13 @@ var SHOPS = [{"x":-53.6,"y":-176.9,"park":"land","area":"ワールドバザー�
   var areaColor = {};
   Object.keys(MAPS).forEach(function (p) { MAPS[p].areas.forEach(function (a) { if (a.c) areaColor[a.n] = a.c; }); });
 
-  var state = { park: "land", moOnly: true, openOnly: true, q: "", selected: null, me: null, acc: 0, watch: null };
+  // 見た目の設定は端末に覚えておく（保存できない環境では毎回初期値）
+  function load(k) { try { return localStorage.getItem("tdrmap." + k) === "1"; } catch (e) { return false; } }
+  function save(k, v) { try { localStorage.setItem("tdrmap." + k, v ? "1" : "0"); } catch (e) {} }
+  var state = { park: "land", moOnly: true, openOnly: true, q: "", selected: null, me: null, acc: 0, watch: null, noLegend: load("noLegend"), girly: load("girly") };
+  function applyGirly() { document.documentElement.classList.toggle("girly", state.girly); $("fGirly").setAttribute("aria-pressed", String(state.girly)); }
+  applyGirly();
+  $("fLegend").setAttribute("aria-pressed", String(state.noLegend));
 
   function memos(s) {
     var m = [];
@@ -898,7 +956,7 @@ var SHOPS = [{"x":-53.6,"y":-176.9,"park":"land","area":"ワールドバザー�
   // ---------- 地図（座標は [y, x] メートル） ----------
   var map = L.map("map", { crs: L.CRS.Simple, minZoom: -2, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, attributionControl: false, maxBoundsViscosity: 0.9 });
   map.createPane("labels").style.zIndex = 450;      // 文字ラベルはピンの下に描く
-  var imgUrl = {}, overlay = null, labels = L.layerGroup().addTo(map), pins = L.layerGroup().addTo(map), markers = {}, meLayer = L.layerGroup().addTo(map);
+  var imgUrl = {}, overlay = null, mask = null, labels = L.layerGroup().addTo(map), pins = L.layerGroup().addTo(map), markers = {}, meLayer = L.layerGroup().addTo(map);
 
   function textIcon(cls, text, color) {
     var d = el("div", "lbl " + cls, text);
@@ -922,11 +980,19 @@ var SHOPS = [{"x":-53.6,"y":-176.9,"park":"land","area":"ワールドバザー�
     labels.clearLayers();
     M.spots.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("spot", a.n), pane: "labels", interactive: false, keyboard: false }).addTo(labels); });
     M.areas.forEach(function (a) { L.marker([a.y, a.x], { icon: textIcon("area", a.n, a.c), pane: "labels", interactive: false, keyboard: false, zIndexOffset: 100 }).addTo(labels); });
-    map.setMaxBounds(L.latLngBounds(M.bounds).pad(0.1));
+    // 凡例を隠す：パークの絵の外側を塗りつぶし、動かせる範囲もパークに絞る
+    if (mask) { map.removeLayer(mask); mask = null; }
+    var hide = state.noLegend && M.poly, view = hide ? L.latLngBounds(M.poly) : L.latLngBounds(M.fit);
+    if (hide) {
+      var b = M.bounds, far = 4000;
+      mask = L.polygon([[[b[0][0] - far, b[0][1] - far], [b[0][0] - far, b[1][1] + far], [b[1][0] + far, b[1][1] + far], [b[1][0] + far, b[0][1] - far]], M.poly],
+        { className: "mask", stroke: false, fillOpacity: 1, interactive: false }).addTo(map);
+    }
+    map.setMaxBounds((hide ? view : L.latLngBounds(M.bounds)).pad(0.1));
     map.invalidateSize();
     map.setMinZoom(-5);
     map.setMaxZoom(3 - z0());
-    map.fitBounds(M.fit);
+    map.fitBounds(view);
     map.setMinZoom(map.getZoom() - 0.5);
     onZoom();
   }
@@ -934,7 +1000,7 @@ var SHOPS = [{"x":-53.6,"y":-176.9,"park":"land","area":"ワールドバザー�
   function pinIcon(s) {
     var cls = "pin " + (s.closedNow ? "closed" : s.mo ? "ok" : "ng") + (state.selected === s.id ? " sel" : "");
     var wrap = el("div");
-    wrap.appendChild(el("div", cls, "🍺"));
+    wrap.appendChild(el("div", cls, state.girly ? "🥂" : "🍺"));
     wrap.appendChild(el("div", "pinname", s.name));
     return L.divIcon({ className: "", html: wrap.innerHTML, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] });
   }
@@ -1078,6 +1144,8 @@ var SHOPS = [{"x":-53.6,"y":-176.9,"park":"land","area":"ワールドバザー�
   $("meBtn").addEventListener("click", function () { if (state.watch != null) stopMe(); else startMe(); });
   $("fMo").addEventListener("click", function () { state.moOnly = !state.moOnly; this.setAttribute("aria-pressed", String(state.moOnly)); render(); });
   $("fOpen").addEventListener("click", function () { state.openOnly = !state.openOnly; this.setAttribute("aria-pressed", String(state.openOnly)); render(); });
+  $("fLegend").addEventListener("click", function () { state.noLegend = !state.noLegend; save("noLegend", state.noLegend); this.setAttribute("aria-pressed", String(state.noLegend)); showPark(); drawMe(false); });
+  $("fGirly").addEventListener("click", function () { state.girly = !state.girly; save("girly", state.girly); applyGirly(); render(); });
   $("q").addEventListener("input", function (e) { state.q = e.target.value; render(); });
 
   showPark();
